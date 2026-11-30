@@ -197,7 +197,7 @@ export const handler = async (event) => {
     //    — the same "who is still in this class" rule the trainee feed uses for
     //    William's picker. A no-show still drops off, because they are absent
     //    from that day too.
-    const SEL = 'trainee_id, attendance_date, trainees(id, first_name, phone, email, company_email, company_email_password)'
+    const SEL = 'trainee_id, attendance_date, trainees(id, first_name, phone, email, company_email, company_email_password, enrolled, dropped_out_at)'
     const { data: todayRows, error: aErr } = await supabase
       .from('attendance')
       .select(SEL)
@@ -239,6 +239,12 @@ export const handler = async (event) => {
     for (const row of attendance) {
       const t = row.trainees
       if (!t) continue
+      // Dropouts get no homework even if they signed in for a minute (Neal, 2026-11-30: Allen joined Day 1 for
+      // 2 minutes and left — "he's gone").
+      if (t.enrolled === false || t.dropped_out_at) {
+        skipped.push({ trainee_id: t.id, reason: 'Dropout / not enrolled' })
+        continue
+      }
       if (!t.phone && !t.email) {
         skipped.push({ trainee_id: t.id, reason: 'No phone or email' })
         continue
