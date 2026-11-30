@@ -165,7 +165,7 @@ export default function RepMap() {
     setError(null)
     const { data, error: err } = await supabase
       .from('trainees')
-      .select('id, first_name, last_name, phone, email, company_email, region, is_active_sales_rep, declined_at, left_company_at, cleanup_done_at, info_updated_at, class_id, latitude, longitude, geocoded_at, street_address, city, state, zip, rep_level, rep_level_confirmed_at, classes!class_id(week_end_date, attendance_only)')
+      .select('id, first_name, last_name, phone, email, company_email, region, is_active_sales_rep, declined_at, left_company_at, cleanup_done_at, info_updated_at, class_id, departments, latitude, longitude, geocoded_at, street_address, city, state, zip, rep_level, rep_level_confirmed_at, classes!class_id(week_end_date, attendance_only)')
       .order('last_name', { ascending: true })
     if (err) {
       setError(err.message)
@@ -196,7 +196,9 @@ export default function RepMap() {
       if (t.is_active_sales_rep) return 'active'
       const c = t.classes
       if (c?.attendance_only) return null // dedup'd dupes etc — hidden
-      if (!c?.week_end_date) return 'notYet'
+      // Directory staff (Neal, 2026-11-30: Mark Scoppettuolo is a harvester, not a trainee): no class + a department
+      // (Harvester etc., set on the Directory page) = company staff, not someone in the training pipeline.
+      if (!c?.week_end_date) return (Array.isArray(t.departments) && t.departments.length) ? null : 'notYet'
       const parts = String(c.week_end_date).slice(0, 10).split('-').map(Number)
       if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return 'notYet'
       const end = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59)

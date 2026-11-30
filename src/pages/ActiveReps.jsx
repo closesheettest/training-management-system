@@ -154,7 +154,7 @@ export default function ActiveReps() {
     setLoading(true)
     const { data, error } = await supabase
       .from('trainees')
-      .select('id, first_name, last_name, phone, email, company_email, region, county, street_address, city, state, zip, is_active_sales_rep, became_active_rep_at, enrolled, declined_at, class_id, left_company_at, left_company_reason, cleanup_done_at, info_updated_at, registration_token, rep_level, rep_level_confirmed_at, company_number, directory_hidden, managed_region, manager_access_token, manager_link_sent_at, manager_zoom_url, zone_locked, confirmation_status, week_b_confirm_sent_at, classes!class_id(region, week_start_date, week_end_date, attendance_only)')
+      .select('id, first_name, last_name, phone, email, company_email, region, county, street_address, city, state, zip, is_active_sales_rep, became_active_rep_at, enrolled, declined_at, class_id, left_company_at, left_company_reason, cleanup_done_at, info_updated_at, registration_token, rep_level, rep_level_confirmed_at, company_number, directory_hidden, managed_region, manager_access_token, manager_link_sent_at, manager_zoom_url, zone_locked, departments, confirmation_status, week_b_confirm_sent_at, classes!class_id(region, week_start_date, week_end_date, attendance_only)')
       .order('last_name', { ascending: true })
     if (error) {
       setFlash({ kind: 'error', text: error.message })
@@ -188,9 +188,11 @@ export default function ActiveReps() {
       // the ones with real contact info as non-active; only the truly-empty
       // rows (no phone AND no email) stay hidden as dupes.
       if (c?.attendance_only) return (t.phone || t.email) ? 'dropout' : null
+      // Directory staff (Neal, 2026-11-30: Mark Scoppettuolo is a harvester, not a trainee): no class + a department
+      // (Harvester etc., set on the Directory page) = company staff, not someone in the training pipeline.
       if (!c?.week_end_date) {
         // No class scheduled — treat as not-yet-active.
-        return 'notYet'
+        return (Array.isArray(t.departments) && t.departments.length) ? null : 'notYet'
       }
       // Parse 'YYYY-MM-DD' (or full ISO) as a local-midnight Date.
       const parts = String(c.week_end_date).slice(0, 10).split('-').map(Number)
