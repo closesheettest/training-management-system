@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
+import { fetchVirtualClassIds } from '../lib/schedule.js'
 import { US_STATES, formatAddress, ZIP_PATTERN, YEARS_IN_SALES_OPTIONS } from '../lib/locations.js'
 
 export default function Register() {
@@ -8,6 +9,15 @@ export default function Register() {
   const [status, setStatus] = useState('loading') // loading | not_found | form | submitting | done | declined | declining
   const [trainee, setTrainee] = useState(null)
   const [classInfo, setClassInfo] = useState(null)
+  // Video class (Neal, 2026-11-30: "clean it up"): the 11/30 class is on video but this card showed the
+  // Pinellas Park address. A virtual class shows "On video" instead of a place.
+  const [onVideo, setOnVideo] = useState(false)
+  useEffect(() => {
+    if (!classInfo?.id) return
+    let live = true
+    fetchVirtualClassIds().then((v) => { if (live) setOnVideo(v.has(classInfo.id)) })
+    return () => { live = false }
+  }, [classInfo?.id])
   const [location, setLocation] = useState(null)
   const [form, setForm] = useState({
     first_name: '',
@@ -322,10 +332,17 @@ export default function Register() {
           <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm space-y-3">
             <h2 className="text-lg font-semibold">Your training week</h2>
             <dl className="space-y-2 text-sm">
-              <Row label="Location">
-                <div className="font-medium text-slate-900">{location?.name}</div>
-                {location && <div className="text-slate-600">{formatAddress(location)}</div>}
-              </Row>
+              {onVideo ? (
+                <Row label="Location">
+                  <div className="font-medium text-slate-900">On video</div>
+                  <div className="text-slate-600">We'll text and email you your link to join.</div>
+                </Row>
+              ) : (
+                <Row label="Location">
+                  <div className="font-medium text-slate-900">{location?.name}</div>
+                  {location && <div className="text-slate-600">{formatAddress(location)}</div>}
+                </Row>
+              )}
               <Row label="Dates">
                 <span>
                   {formatDate(classInfo.week_start_date)} – {formatDate(classInfo.week_end_date)}
