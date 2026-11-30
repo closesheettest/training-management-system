@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
+import { dayOneNoShowIds } from '../lib/pipeline.js'
 import { useRegions } from '../lib/RegionsContext.jsx'
 import { ZONE_COUNTIES, ZONE_SPLIT_NOTE, isZoneName, KNOWN_COUNTIES, zoneForCounty, detectZoneMismatch, teamLabel } from '../lib/zones.js'
 import {
@@ -162,6 +163,7 @@ export default function ActiveReps() {
       return
     }
     const all = data || []
+    const noShows = await dayOneNoShowIds(all.filter((t) => !t.is_active_sales_rep))
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     // Classify each inactive trainee by their class state:
@@ -188,11 +190,13 @@ export default function ActiveReps() {
       // the ones with real contact info as non-active; only the truly-empty
       // rows (no phone AND no email) stay hidden as dupes.
       if (c?.attendance_only) return (t.phone || t.email) ? 'dropout' : null
+      // Pipeline rule (Neal, 2026-11-30): see src/lib/pipeline.js. Day-1 no-shows of a running class are off the pipeline.
+      if (noShows.has(t.id)) return 'dropout'
       // Directory staff (Neal, 2026-11-30: Mark Scoppettuolo is a harvester, not a trainee): no class + a department
       // (Harvester etc., set on the Directory page) = company staff, not someone in the training pipeline.
       if (!c?.week_end_date) {
-        // No class scheduled — treat as not-yet-active.
-        return (Array.isArray(t.departments) && t.departments.length) ? null : 'notYet'
+        // No class scheduled = not in training (Neal 11/30: off the pipeline unless scheduled for a future class).
+        return (Array.isArray(t.departments) && t.departments.length) ? null : 'dropout'
       }
       // Parse 'YYYY-MM-DD' (or full ISO) as a local-midnight Date.
       const parts = String(c.week_end_date).slice(0, 10).split('-').map(Number)

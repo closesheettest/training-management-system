@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase.js'
+import { dayOneNoShowIds } from '../lib/pipeline.js'
 import { useRegions } from '../lib/RegionsContext.jsx'
 import { ZONE_COLORS as ZONE_COLOR_PAIRS } from '../lib/zones.js'
 
@@ -160,18 +161,20 @@ export default function RepMap() {
   // watch pins appear without wondering whether anything is happening.
   const [geocoding, setGeocoding] = useState(null) // null | { processed, total, errors }
 
+  const [noShows, setNoShows] = useState(() => new Set())
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     const { data, error: err } = await supabase
       .from('trainees')
-      .select('id, first_name, last_name, phone, email, company_email, region, is_active_sales_rep, declined_at, left_company_at, cleanup_done_at, info_updated_at, class_id, departments, latitude, longitude, geocoded_at, street_address, city, state, zip, rep_level, rep_level_confirmed_at, classes!class_id(week_end_date, attendance_only)')
+      .select('id, first_name, last_name, phone, email, company_email, region, is_active_sales_rep, declined_at, left_company_at, cleanup_done_at, info_updated_at, class_id, departments, latitude, longitude, geocoded_at, street_address, city, state, zip, rep_level, rep_level_confirmed_at, classes!class_id(week_start_date, week_end_date, attendance_only)')
       .order('last_name', { ascending: true })
     if (err) {
       setError(err.message)
       setLoading(false)
       return
     }
+    setNoShows(await dayOneNoShowIds((data || []).filter((t) => !t.is_active_sales_rep)))
     setTrainees(data || [])
     setLoading(false)
   }, [])
@@ -196,9 +199,12 @@ export default function RepMap() {
       if (t.is_active_sales_rep) return 'active'
       const c = t.classes
       if (c?.attendance_only) return null // dedup'd dupes etc — hidden
+      // Pipeline rule (Neal, 2026-11-30): see src/lib/pipeline.js. Day-1 no-shows of a running class are off the pipeline.
+      if (noShows.has(t.id)) return 'dropout'
       // Directory staff (Neal, 2026-11-30: Mark Scoppettuolo is a harvester, not a trainee): no class + a department
       // (Harvester etc., set on the Directory page) = company staff, not someone in the training pipeline.
-      if (!c?.week_end_date) return (Array.isArray(t.departments) && t.departments.length) ? null : 'notYet'
+      // No class = not in training (Neal 11/30: off the pipeline unless scheduled for a future class).
+      if (!c?.week_end_date) return (Array.isArray(t.departments) && t.departments.length) ? null : 'dropout'
       const parts = String(c.week_end_date).slice(0, 10).split('-').map(Number)
       if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return 'notYet'
       const end = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59)
@@ -210,7 +216,7 @@ export default function RepMap() {
       if (c && buckets[c]) buckets[c].push(t)
     }
     return buckets
-  }, [trainees, today])
+  }, [trainees, today, noShows])
 
   // Combined visible list, filtered by status + region.
   const visible = useMemo(() => {
