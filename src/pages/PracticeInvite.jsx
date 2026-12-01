@@ -19,6 +19,8 @@ export default function PracticeInvite() {
   const [inv, setInv] = useState(null)
   const [err, setErr] = useState('')
   const [stage, setStage] = useState('intro') // intro | live | report
+  // A re-runnable link (Day 3 homework, Neal 2026-12-01): each finished run gets its own token for its report card.
+  const [reportToken, setReportToken] = useState(null)
 
   useEffect(() => { document.title = 'Sales practice — U.S. Shingle & Metal' }, [])
   useEffect(() => {
@@ -40,7 +42,15 @@ export default function PracticeInvite() {
   const section = sectionByKey(inv.section)
 
   if (stage === 'report') {
-    return wrap(<RepReport token={token} persona={persona} section={section} name={inv.name} />)
+    return wrap(<>
+      <RepReport token={reportToken || token} persona={persona} section={section} name={inv.name} />
+      {inv.repeat && (
+        <div className="mx-auto mt-4 max-w-2xl">
+          <button type="button" onClick={() => { window.__practiceStarted = false; setReportToken(null); setStage('intro') }}
+            className="w-full rounded-lg bg-brand-red px-6 py-3 text-lg font-bold text-white shadow hover:bg-brand-red-dark">🔁 Practice it again</button>
+        </div>
+      )}
+    </>)
   }
   if (stage === 'live') {
     return wrap(
@@ -55,7 +65,7 @@ export default function PracticeInvite() {
           if (!d.ok) throw new Error(d.error || 'Could not start the practice.')
           return d
         }}
-        saveSession={(session) => call(token, { action: 'save', session })}
+        saveSession={async (session) => { const d = await call(token, { action: 'save', session }); if (d && d.report_token) setReportToken(d.report_token); return d }}
         // Unfinished-run drafts (Neal, 2026-11-16). When the page is closing, a beacon is the only
         // request the browser still lets through.
         saveDraft={(session, beacon) => {
@@ -95,7 +105,9 @@ export default function PracticeInvite() {
       <button type="button" onClick={() => setStage('live')} className="mt-6 w-full rounded-lg bg-brand-red px-6 py-3 text-lg font-bold text-white shadow hover:bg-brand-red-dark">
         🏠 Start the practice
       </button>
-      <p className="mt-2 text-center text-xs text-slate-400">This link is just for you and works once.</p>
+      <p className="mt-2 text-center text-xs text-slate-400">{inv.repeat
+        ? `This link is just for you. Practice as many times as you want${inv.expires_at ? ` until ${new Date(inv.expires_at).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'numeric', day: 'numeric' })}` : ''}.`
+        : 'This link is just for you and works once.'}</p>
     </div>,
   )
 }

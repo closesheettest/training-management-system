@@ -8,6 +8,7 @@
 // POST { token, action:'save', session } → { ok }            then grading starts
 // POST { token, action:'get' }    → { ok, session }         their report card
 import { createClient } from '@supabase/supabase-js'
+import { randomBytes } from 'crypto'
 import { json } from './_practice-auth.js'
 import { mintToken, liveModel } from './_practice-gemini.js'
 import { liveCost } from './_practice-prices.js'
@@ -26,7 +27,7 @@ export const handler = async (event) => {
   const status = row.grade_status === 'invited' ? (open ? 'ready' : 'expired') : 'done'
 
   if (body.action === 'load') {
-    return json(200, { ok: true, name: row.trainee_name, persona_key: row.persona_key, section: row.section, status, sent_by: inv.sent_by || null, impulse: inv.impulse || null })
+    return json(200, { ok: true, name: row.trainee_name, persona_key: row.persona_key, section: row.section, status, sent_by: inv.sent_by || null, impulse: inv.impulse || null, repeat: !!inv.repeat, expires_at: inv.expires_at || null })
   }
   if (body.action === 'get') {
     if (status !== 'done') return json(400, { ok: false, error: 'This practice has not been done yet.' })
@@ -103,6 +104,10 @@ export const handler = async (event) => {
     const started = s.started_at ? new Date(s.started_at) : new Date()
     const ended = s.ended_at ? new Date(s.ended_at) : new Date()
     const spoke = transcript.some((t) => t.who === 'rep')
+    // RE-RUNNABLE LINK (Neal, 2026-12-01: Day 3 homework, "rerun the full presentation as many times as they want").
+    // A repeat invite's finished run moves to its own token (the page shows its report card with that), and a fresh
+    // 'invited' row takes over the link's token, so the same link opens a new practice until it expires.
+    const doneToken = inv.repeat ? randomBytes(18).toString('base64url') : null
     const { error } = await sb.from('sales_practice_sessions').update({
       started_at: started.toISOString(), ended_at: ended.toISOString(),
       duration_sec: Math.max(0, Math.round((ended - started) / 1000)),
@@ -111,9 +116,18 @@ export const handler = async (event) => {
       grade_error: spoke ? null : 'Nothing the presenter said was picked up, so there is nothing to grade.',
       // Keep the retraining tags (retrain / day / opened_at) — dropping them hid finished homework from
       // the retraining reports (Neal, 2026-10-06: Cheri, Chris, Rebecca, Robert showed as not done).
-      report: { ...(row.report?.retrain ? { retrain: row.report.retrain, day: row.report.day, opened_at: row.report.opened_at || null } : {}), invite: { ...inv, used_at: new Date().toISOString() }, ...(s.usage ? { usage: { live: s.usage }, cost: Math.round(liveCost(s.usage) * 10000) / 10000 } : {}), ...(['fear', 'indifference', 'greed', 'urgency'].includes(s.impulse?.actual) ? { impulse: { actual: s.impulse.actual, guess: String(s.impulse.guess || 'unsure').slice(0, 20) } } : {}) },
+      report: { ...(row.report?.retrain ? { retrain: row.report.retrain, day: row.report.day, opened_at: row.report.opened_at || null } : {}), invite: { ...inv, used_at: new Date().toISOString(), ...(inv.repeat ? { token: doneToken, series: inv.token } : {}) }, ...(s.usage ? { usage: { live: s.usage }, cost: Math.round(liveCost(s.usage) * 10000) / 10000 } : {}), ...(['fear', 'indifference', 'greed', 'urgency'].includes(s.impulse?.actual) ? { impulse: { actual: s.impulse.actual, guess: String(s.impulse.guess || 'unsure').slice(0, 20) } } : {}) },
     }).eq('id', row.id)
     if (error) return json(500, { ok: false, error: error.message })
+    if (inv.repeat) {
+      const { error: nErr } = await sb.from('sales_practice_sessions').insert({
+        trainee_id: row.trainee_id || null, trainee_name: row.trainee_name, class_id: row.class_id || null,
+        trainer_name: row.trainer_name || null, persona_key: row.persona_key, section: row.section,
+        grade_status: 'invited', transcript: [],
+        report: { invite: { token: inv.token, expires_at: inv.expires_at, phone: inv.phone || null, email: inv.email || null, sent_by: inv.sent_by || null, repeat: true, ...(inv.impulse ? { impulse: inv.impulse } : {}) } },
+      })
+      if (nErr) console.warn('repeat practice: next run row failed', nErr.message)
+    }
     if (spoke) {
       const base = (process.env.URL || 'https://trainingmanagementsys.netlify.app').replace(/\/$/, '')
       await fetch(`${base}/.netlify/functions/practice-grade-background`, {
@@ -121,7 +135,7 @@ export const handler = async (event) => {
         body: JSON.stringify({ id: row.id, secret: process.env.CRON_SECRET }),
       }).catch(() => {})
     }
-    return json(200, { ok: true })
+    return json(200, { ok: true, report_token: doneToken || undefined })
   }
   return json(400, { ok: false, error: 'unknown action' })
 }
