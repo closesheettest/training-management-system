@@ -50,6 +50,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { sendSmsViaGhl } from './_ghl.js'
 import { sendEmail } from './_email.js'
+import { practiceLine } from './_homework-practice.js'
 
 // Class end times in ET (24h) keyed by [start_day_of_week][day_number].
 // Day-of-week: 1=Mon, 2=Tue, etc. Day_number: 1=first day, 2=second, …
@@ -271,7 +272,8 @@ export const handler = async (event) => {
       const absoluteLink = link
         ? (link.startsWith('http') ? link : siteUrl + (link.startsWith('/') ? link : '/' + link))
         : ''
-      const message = absoluteLink ? `${personalBody}\n\n${absoluteLink}` : personalBody
+      let message = absoluteLink ? `${personalBody}\n\n${absoluteLink}` : personalBody
+      message += await practiceLine(supabase, siteUrl, t, cls.id, dayNumber)
 
       // Send by BOTH email and SMS so trainees whose SMS is opted-out (DND)
       // still get it by email.

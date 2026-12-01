@@ -17,6 +17,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { sendSmsViaGhl } from './_ghl.js'
 import { sendEmail } from './_email.js'
+import { practiceLine } from './_homework-practice.js'
 
 export const handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' })
@@ -51,7 +52,7 @@ export const handler = async (event) => {
 
   // 3. Trainee phone + email + name (+ company login for the email footer).
   const { data: trainee } = await supabase
-    .from('trainees').select('first_name, phone, email, company_email, company_email_password').eq('id', trainee_id).maybeSingle()
+    .from('trainees').select('id, first_name, last_name, phone, email, company_email, company_email_password').eq('id', trainee_id).maybeSingle()
   if (!trainee) return json(404, { error: 'Trainee not found' })
   if (!trainee.phone && !trainee.email) return json(200, { ok: false, skipped: 'No phone or email on file for this trainee' })
 
@@ -62,7 +63,8 @@ export const handler = async (event) => {
   const personal = homeworkBody.replace(/\{firstName\}/g, firstName)
   const link = (lesson.homework_link_url || '').trim()
   const absLink = link ? (link.startsWith('http') ? link : siteUrl + (link.startsWith('/') ? link : '/' + link)) : ''
-  const message = absLink ? `${personal}\n\n${absLink}` : personal
+  // Same AI practice link the automatic homework carries (Neal, 2026-12-01), see _homework-practice.js.
+  const message = (absLink ? `${personal}\n\n${absLink}` : personal) + await practiceLine(supabase, siteUrl, trainee, class_id, dayNumber)
 
   const channels = []
   const errors = []
