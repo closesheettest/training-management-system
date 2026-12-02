@@ -264,9 +264,8 @@ review on the spot.
 
 Slide 10
 
-These are the colors available regionally here for shingles if that’s what you decide to do. We
-have GAF on the slide but also install Tamko as well which has a slightly higher wind rating but
-both have the best warranty and products on the market.
+These are the colors available regionally here for shingles if that’s what you decide to do. GAF
+has the best warranty and products on the market.
 
 Slide 11
 
