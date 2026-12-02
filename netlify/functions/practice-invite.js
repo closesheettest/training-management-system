@@ -13,6 +13,17 @@ import { json } from './_practice-auth.js'
 import { mintToken, liveModel } from './_practice-gemini.js'
 import { liveCost } from './_practice-prices.js'
 
+// PICK-YOUR-PART LINK (Neal, 2026-12-02: "do one slide or do slides 1 through 5 or the whole presentation ... as
+// many times as you want"). An invite with pick:true lets the rep choose each run; the choice comes with each draft/save
+// and becomes that run's section, so the grade covers what they actually practiced.
+const pickedSection = (inv, v) => {
+  if (!inv.pick) return null
+  const k = String(v || '')
+  if (k === 'full' || k === 'slides_1_5') return k
+  const m = k.match(/^slide:(\d+)$/)
+  return m && +m[1] >= 1 && +m[1] <= 23 ? `slide:${+m[1]}` : null
+}
+
 export const handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { ok: false, error: 'POST only' })
   let body
@@ -27,7 +38,7 @@ export const handler = async (event) => {
   const status = row.grade_status === 'invited' ? (open ? 'ready' : 'expired') : 'done'
 
   if (body.action === 'load') {
-    return json(200, { ok: true, name: row.trainee_name, persona_key: row.persona_key, section: row.section, status, sent_by: inv.sent_by || null, impulse: inv.impulse || null, repeat: !!inv.repeat, expires_at: inv.expires_at || null })
+    return json(200, { ok: true, name: row.trainee_name, persona_key: row.persona_key, section: row.section, status, sent_by: inv.sent_by || null, impulse: inv.impulse || null, repeat: !!inv.repeat, pick: !!inv.pick, expires_at: inv.expires_at || null })
   }
   if (body.action === 'get') {
     if (status !== 'done') return json(400, { ok: false, error: 'This practice has not been done yet.' })
@@ -86,10 +97,11 @@ export const handler = async (event) => {
     if (prev && prev.run_id !== runId && (prev.rep_lines || 0) > repLines) return json(200, { ok: true, kept: false })
     const started = s.started_at ? new Date(s.started_at) : new Date()
     const ended = s.ended_at ? new Date(s.ended_at) : new Date()
+    const pickD = pickedSection(inv, body.section)
     const { error } = await sb.from('sales_practice_sessions').update({
       started_at: started.toISOString(), ended_at: ended.toISOString(),
       duration_sec: Math.max(0, Math.round((ended - started) / 1000)),
-      transcript, close_silence: s.close_silence || null,
+      transcript, close_silence: s.close_silence || null, ...(pickD ? { section: pickD } : {}),
       report: { ...(row.report || {}), draft: { run_id: runId, saved_at: new Date().toISOString(), lines: transcript.length, rep_lines: repLines },
         ...(s.usage ? { usage: { live: s.usage }, cost: Math.round(liveCost(s.usage) * 10000) / 10000 } : {}),
         ...(['fear', 'indifference', 'greed', 'urgency'].includes(s.impulse?.actual) ? { impulse: { actual: s.impulse.actual, guess: 'unsure' } } : {}) },
@@ -108,10 +120,11 @@ export const handler = async (event) => {
     // A repeat invite's finished run moves to its own token (the page shows its report card with that), and a fresh
     // 'invited' row takes over the link's token, so the same link opens a new practice until it expires.
     const doneToken = inv.repeat ? randomBytes(18).toString('base64url') : null
+    const pickS = pickedSection(inv, body.section)
     const { error } = await sb.from('sales_practice_sessions').update({
       started_at: started.toISOString(), ended_at: ended.toISOString(),
       duration_sec: Math.max(0, Math.round((ended - started) / 1000)),
-      transcript, close_silence: s.close_silence || null,
+      transcript, close_silence: s.close_silence || null, ...(pickS ? { section: pickS } : {}),
       grade_status: spoke ? 'pending' : 'failed',
       grade_error: spoke ? null : 'Nothing the presenter said was picked up, so there is nothing to grade.',
       // Keep the retraining tags (retrain / day / opened_at) — dropping them hid finished homework from
@@ -122,9 +135,9 @@ export const handler = async (event) => {
     if (inv.repeat) {
       const { error: nErr } = await sb.from('sales_practice_sessions').insert({
         trainee_id: row.trainee_id || null, trainee_name: row.trainee_name, class_id: row.class_id || null,
-        trainer_name: row.trainer_name || null, persona_key: row.persona_key, section: row.section,
+        trainer_name: row.trainer_name || null, persona_key: row.persona_key, section: inv.pick ? 'full' : row.section,
         grade_status: 'invited', transcript: [],
-        report: { invite: { token: inv.token, expires_at: inv.expires_at, phone: inv.phone || null, email: inv.email || null, sent_by: inv.sent_by || null, repeat: true, ...(inv.impulse ? { impulse: inv.impulse } : {}) } },
+        report: { invite: { token: inv.token, expires_at: inv.expires_at, phone: inv.phone || null, email: inv.email || null, sent_by: inv.sent_by || null, repeat: true, ...(inv.pick ? { pick: true } : {}), ...(inv.impulse ? { impulse: inv.impulse } : {}) } },
       })
       if (nErr) console.warn('repeat practice: next run row failed', nErr.message)
     }

@@ -21,6 +21,9 @@ export default function PracticeInvite() {
   const [stage, setStage] = useState('intro') // intro | live | report
   // A re-runnable link (Day 3 homework, Neal 2026-12-01): each finished run gets its own token for its report card.
   const [reportToken, setReportToken] = useState(null)
+  // Pick-your-part link (Neal, 2026-12-02): one slide, Slides 1-5 or the full presentation, chosen each run.
+  const [pick, setPick] = useState('full')
+  const [pickSlide, setPickSlide] = useState(1)
 
   useEffect(() => { document.title = 'Sales practice — U.S. Shingle & Metal' }, [])
   useEffect(() => {
@@ -39,7 +42,8 @@ export default function PracticeInvite() {
   if (!inv) return wrap(<div className="p-6 text-center text-slate-500">Loading…</div>)
 
   const persona = personaByKey(inv.persona_key)
-  const section = sectionByKey(inv.section)
+  const chosen = inv.pick ? (pick === 'slide' ? `slide:${pickSlide}` : pick) : inv.section
+  const section = sectionByKey(chosen)
 
   if (stage === 'report') {
     return wrap(<>
@@ -65,11 +69,11 @@ export default function PracticeInvite() {
           if (!d.ok) throw new Error(d.error || 'Could not start the practice.')
           return d
         }}
-        saveSession={async (session) => { const d = await call(token, { action: 'save', session }); if (d && d.report_token) setReportToken(d.report_token); return d }}
+        saveSession={async (session) => { const d = await call(token, { action: 'save', session, section: chosen }); if (d && d.report_token) setReportToken(d.report_token); return d }}
         // Unfinished-run drafts (Neal, 2026-11-16). When the page is closing, a beacon is the only
         // request the browser still lets through.
         saveDraft={(session, beacon) => {
-          const body = JSON.stringify({ token, action: 'draft', session })
+          const body = JSON.stringify({ token, action: 'draft', session, section: chosen })
           if (beacon && navigator.sendBeacon) { navigator.sendBeacon('/.netlify/functions/practice-invite', new Blob([body], { type: 'application/json' })); return }
           fetch('/.netlify/functions/practice-invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {})
         }}
@@ -92,6 +96,24 @@ export default function PracticeInvite() {
         {section.seconds ? ` It runs for ${Math.round(section.seconds / 60)} minutes, then ends on its own.` : ''} When you’re done you get feedback on how it went.
       </p>
       <p className="mt-2 text-sm text-slate-600">{persona.blurb}</p>
+      {inv.pick && (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="text-sm font-bold text-brand-navy">What do you want to practice this time?</div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {[['slide', 'One slide'], ['slides_1_5', 'Slides 1–5'], ['full', 'Full presentation']].map(([k, label]) => (
+              <button key={k} type="button" onClick={() => setPick(k)}
+                className={`rounded-lg border px-3 py-2 text-sm font-bold ${pick === k ? 'border-brand-red bg-brand-red text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{label}</button>
+            ))}
+          </div>
+          {pick === 'slide' && (
+            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">Slide
+              <select value={pickSlide} onChange={(e) => setPickSlide(+e.target.value)} className="rounded border border-slate-300 px-2 py-1">
+                {Array.from({ length: 23 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-slate-700">
         <li>Use <b>Chrome</b> on a laptop or tablet, somewhere quiet. <b>Headphones</b> work best.</li>
         <li>When Chrome asks to use the <b>microphone</b>, click <b>Allow</b>.</li>
