@@ -89,8 +89,8 @@ export const HOSTED_PAGES = [
       'three roleplay drills — Free Inspection Script, Retail Go-Back Script, and the In-Home ' +
       'Warm Up — with verbatim refreshers for each so trainees can check phrasing between rounds. ' +
       'Afternoon is the products walkthrough: framing (both energy sides equal weight), the 5 ' +
-      'shared benefits, then every product family (Asphalt · GAF + ' +
-      'Tamko Titan, Exposed Fastener Metal · Ultra Rib + PBR, Standing Seam · TCM Lok, Stone ' +
+      'shared benefits, then every product family (Asphalt · GAF, ' +
+      'Exposed Fastener Metal · Ultra Rib + PBR, Standing Seam · TCM Lok, Stone ' +
       'Coated Metal, Tilcor, Tile) with wind/warranty/pitch specs and the insurance ' +
       'category badge. Closes on the cheat-sheet table and the tomorrow-morning quiz reminder.',
     created: '2026-05-31',
@@ -122,7 +122,7 @@ export const HOSTED_PAGES = [
       'One combined Reveal.js deck for Day 3, house style, click-to-reveal throughout. ' +
       'MORNING: role-play Slides 1–5 (the warm-up) until lunch — warm-up is 80% of the sale, ' +
       'hit the control points, deliver off-book. AFTERNOON Part 1 — PRODUCTS (with photos): ' +
-      'roofing pitch chart, asphalt shingle (GAF 130 / Tamko Titan 160), exposed-fastener metal ' +
+      'roofing pitch chart, asphalt shingle (GAF, 130 mph), exposed-fastener metal ' +
       '(Ultra Rib / PBR), standing seam (TCM Lok), stone-coated. AFTERNOON Part 2 — ' +
       'FINANCING: the waterfall (Upgrade Financial → Service Finance → PACE → credit repair), ' +
       'protect-credit-first, PACE criteria, no prepayment penalties. (Tech/apps moved to Day 4.)',
