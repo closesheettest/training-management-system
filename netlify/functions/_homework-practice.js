@@ -22,10 +22,12 @@ async function makePracticeLink(supabase, siteUrl, t, classId, cfg) {
       trainer_name: 'Homework', persona_key: cfg.persona_key, section: cfg.section, grade_status: 'invited', transcript: [],
       report: { invite: { token, expires_at: new Date(Date.now() + cfg.hours * 3600 * 1000).toISOString(), phone: t.phone || null, email: t.email || null, sent_by: 'Day homework', ...(cfg.repeat ? { repeat: true } : {}), ...(cfg.pick ? { pick: true } : {}) } },
     })
-    if (error) return null
+    // Keep WHY it failed (Neal, 2026-12-02: Jada + Brian's Day 3 homework went out with no practice link, silently).
+    if (error) { lastPracticeError = error.message || String(error); console.error('homework practice link:', lastPracticeError); return null }
     return `${siteUrl}/practice/${token}`
-  } catch { return null }
+  } catch (e) { lastPracticeError = String(e?.message || e); return null }
 }
+export let lastPracticeError = ''
 
 // The text added to a day's homework: "" on days without practice, or if the link couldn't be made (homework still goes).
 export async function practiceLine(supabase, siteUrl, t, classId, dayNumber) {

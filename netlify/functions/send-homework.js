@@ -17,7 +17,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { sendSmsViaGhl } from './_ghl.js'
 import { sendEmail } from './_email.js'
-import { practiceLine } from './_homework-practice.js'
+import { practiceLine, lastPracticeError } from './_homework-practice.js'
 
 export const handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' })
@@ -64,7 +64,19 @@ export const handler = async (event) => {
   const link = (lesson.homework_link_url || '').trim()
   const absLink = link ? (link.startsWith('http') ? link : siteUrl + (link.startsWith('/') ? link : '/' + link)) : ''
   // Same AI practice link the automatic homework carries (Neal, 2026-12-01), see _homework-practice.js.
-  const message = (absLink ? `${personal}\n\n${absLink}` : personal) + await practiceLine(supabase, siteUrl, trainee, class_id, dayNumber)
+  const practice = await practiceLine(supabase, siteUrl, trainee, class_id, dayNumber)
+  // PRACTICE LINK ONLY (Neal, 2026-12-02): homework already went out without its practice link; send just that part,
+  // and say why if the link can't be made. Doesn't touch the homework stamp.
+  if (body.practice_only) {
+    if (!practice) return json(200, { ok: false, error: `No practice link: ${lastPracticeError || 'no practice set for this day'}` })
+    const msg = `Hi ${firstName}, here's your AI practice link from today's homework.` + practice
+    const [e, t] = await Promise.all([
+      trainee.email ? sendEmail(trainee.email, `Your Day ${dayNumber} practice link — U.S. Shingle & Metal`, msg).catch((x) => ({ ok: false, error: x.message })) : Promise.resolve({ ok: false, error: 'no email' }),
+      trainee.phone ? sendSmsViaGhl(trainee.phone, msg, { firstName, lastName }) : Promise.resolve({ ok: false, error: 'no phone' }),
+    ])
+    return json(200, { ok: true, practice_only: true, email: e?.ok !== false, sms: !!t?.ok, sms_error: t?.ok ? undefined : t?.error })
+  }
+  const message = (absLink ? `${personal}\n\n${absLink}` : personal) + practice
 
   const channels = []
   const errors = []
@@ -95,7 +107,7 @@ export const handler = async (event) => {
     await supabase.from('training_day_attempts').insert({ trainee_id, class_id, day_number: dayNumber, ...stamp })
   }
 
-  return json(200, { ok: true, sent: true, day_number: dayNumber, channels, errors: errors.length ? errors : undefined })
+  return json(200, { ok: true, sent: true, day_number: dayNumber, channels, practice_link: !!practice, practice_error: practice ? undefined : (lastPracticeError || undefined), errors: errors.length ? errors : undefined })
 }
 
 // Company-email login appended to the homework EMAIL (not the SMS) so trainees
