@@ -20,8 +20,9 @@ const pickedSection = (inv, v) => {
   if (!inv.pick) return null
   const k = String(v || '')
   if (k === 'full' || k === 'slides_1_5') return k
-  const m = k.match(/^slide:(\d+)$/)
-  return m && +m[1] >= 1 && +m[1] <= 23 ? `slide:${+m[1]}` : null
+  // Control drill on one slide added to the link's choices (Neal, 2026-12-03).
+  const m = k.match(/^(slide|control):(\d+)$/)
+  return m && +m[2] >= 1 && +m[2] <= 23 ? `${m[1]}:${+m[2]}` : null
 }
 
 export const handler = async (event) => {

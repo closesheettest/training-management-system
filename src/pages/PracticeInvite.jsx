@@ -22,6 +22,7 @@ export default function PracticeInvite() {
   // A re-runnable link (Day 3 homework, Neal 2026-12-01): each finished run gets its own token for its report card.
   const [reportToken, setReportToken] = useState(null)
   // Pick-your-part link (Neal, 2026-12-02): one slide, Slides 1-5 or the full presentation, chosen each run.
+  // + Control drill on a slide they pick (Neal, 2026-12-03: "make sure that the control drill is an option").
   const [pick, setPick] = useState('full')
   const [pickSlide, setPickSlide] = useState(1)
 
@@ -42,7 +43,7 @@ export default function PracticeInvite() {
   if (!inv) return wrap(<div className="p-6 text-center text-slate-500">Loading…</div>)
 
   const persona = personaByKey(inv.persona_key)
-  const chosen = inv.pick ? (pick === 'slide' ? `slide:${pickSlide}` : pick) : inv.section
+  const chosen = inv.pick ? (pick === 'slide' || pick === 'control' ? `${pick}:${pickSlide}` : pick) : inv.section
   const section = sectionByKey(chosen)
 
   if (stage === 'report') {
@@ -99,13 +100,14 @@ export default function PracticeInvite() {
       {inv.pick && (
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="text-sm font-bold text-brand-navy">What do you want to practice this time?</div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
-            {[['slide', 'One slide'], ['slides_1_5', 'Slides 1–5'], ['full', 'Full presentation']].map(([k, label]) => (
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[['slide', 'One slide'], ['control', 'Control drill (5 min)'], ['slides_1_5', 'Slides 1–5'], ['full', 'Full presentation']].map(([k, label]) => (
               <button key={k} type="button" onClick={() => setPick(k)}
                 className={`rounded-lg border px-3 py-2 text-sm font-bold ${pick === k ? 'border-brand-red bg-brand-red text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{label}</button>
             ))}
           </div>
-          {pick === 'slide' && (
+          {pick === 'control' && <p className="mt-3 text-sm text-slate-600">The homeowner keeps asking questions for 5 minutes. Keep control: if a question isn’t about the slide you’re on, park it. Scored on how often you keep control.</p>}
+          {(pick === 'slide' || pick === 'control') && (
             <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">Slide
               <select value={pickSlide} onChange={(e) => setPickSlide(+e.target.value)} className="rounded border border-slate-300 px-2 py-1">
                 {Array.from({ length: 23 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
