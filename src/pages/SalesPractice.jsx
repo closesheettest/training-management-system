@@ -272,15 +272,16 @@ export default function SalesPractice() {
   const trainee = trainees.find((t) => t.id === traineeId) || null
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkForm, setLinkForm] = useState({ name: '', phone: '', email: '' })
+  const [linkPick, setLinkPick] = useState(false) // they pick the part each run, 7 days (Neal, 2026-12-03)
   const [linkBusy, setLinkBusy] = useState(false)
   const [linkMsg, setLinkMsg] = useState(null)
   const sendLink = async () => {
     setLinkBusy(true); setLinkMsg(null)
-    const d = await api({ action: 'invite', invite: { ...linkForm, trainee_id: trainee?.id || null, class_id: trainee?.class_id || null, persona_key: personaKey, section: effectiveSection, ...(impulsePick !== 'random' && IMPULSE_SECTIONS.includes(effectiveSection) ? { impulse: impulsePick } : {}) } })
+    const d = await api({ action: 'invite', invite: { ...linkForm, trainee_id: trainee?.id || null, class_id: trainee?.class_id || null, persona_key: personaKey, section: effectiveSection, ...(linkPick ? { pick: true } : {}), ...(impulsePick !== 'random' && IMPULSE_SECTIONS.includes(effectiveSection) ? { impulse: impulsePick } : {}) } })
     setLinkBusy(false)
     if (!d.ok) { setLinkMsg({ err: true, text: d.error || 'Could not send.' }); return }
     const how = [d.sms && 'texted', d.email && 'emailed'].filter(Boolean).join(' and ')
-    setLinkMsg({ err: !how, text: how ? `Link ${how}. It works for 48 hours; the result shows up in Past practice.` : `The link was made but neither the text nor the email went through (${d.sms_error || ''} ${d.email_error || ''}). Copy it and send it yourself:`, link: d.link })
+    setLinkMsg({ err: !how, text: how ? `Link ${how}. ${linkPick ? 'They can practice as many times as they want for 7 days' : 'It works for 48 hours'}; the result shows up in Past practice.` : `The link was made but neither the text nor the email went through (${d.sms_error || ''} ${d.email_error || ''}). Copy it and send it yourself:`, link: d.link })
     loadHistory()
   }
 
@@ -396,9 +397,13 @@ export default function SalesPractice() {
         <div className="mt-3 max-w-xl rounded-xl border border-slate-200 bg-white p-4">
           <div className="font-bold text-brand-navy">Send {trainee ? trainee.name : 'someone'} a private practice link</div>
           <p className="mt-1 text-sm text-slate-600">
-            They do this practice ({sectionByKey(effectiveSection).label}, {personaByKey(personaKey).tagline.toLowerCase()}) on their own laptop or tablet.
+            They do this practice ({linkPick ? 'their pick each time' : sectionByKey(effectiveSection).label}, {personaByKey(personaKey).tagline.toLowerCase()}) on their own laptop or tablet.
             {trainee ? ' Their cell and email on file are used; fill these in only to send somewhere else.' : ' For someone not in the list, enter their name and cell and/or email.'}
           </p>
+          <label className="mt-3 flex items-start gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={linkPick} onChange={(e) => setLinkPick(e.target.checked)} className="mt-0.5 h-4 w-4" />
+            <span><b>Let them pick each time</b>: one slide, the control drill, Slides 1–5 or the full presentation, as many runs as they want for 7 days.</span>
+          </label>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {!trainee && <input value={linkForm.name} onChange={(e) => setLinkForm({ ...linkForm, name: e.target.value })} placeholder="Name" className="rounded-md border border-slate-300 px-2 py-1.5" />}
             <input value={linkForm.phone} onChange={(e) => setLinkForm({ ...linkForm, phone: e.target.value })} placeholder={trainee ? 'Cell (on file)' : 'Cell'} className="rounded-md border border-slate-300 px-2 py-1.5" />

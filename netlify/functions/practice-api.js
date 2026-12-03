@@ -70,6 +70,11 @@ export const handler = async (event) => {
   // on report.invite. It works for INVITE_HOURS and until the practice is saved.
   if (body.action === 'invite') {
     const v = body.invite || {}
+    // PICK-EACH-TIME link from the trainer page (Neal, 2026-12-03: he wanted to see the pick-your-part page himself and
+    // only the Day 3 homework could make one). pick → the rep chooses one slide / control drill / Slides 1-5 / full on
+    // every run, as many runs as they want for 7 days (same as the Day 3 homework link).
+    const pick = !!v.pick
+    if (pick) v.section = 'full'
     const sec = sectionByKey(v.section)
     if (!v.section || (!sec.range && v.section !== 'survey')) return json(400, { ok: false, error: 'Pick what they are practicing.' })
     let name = String(v.name || '').trim(), phone = String(v.phone || '').trim(), email = String(v.email || '').trim()
@@ -84,19 +89,22 @@ export const handler = async (event) => {
     if (!name) return json(400, { ok: false, error: 'Who is it for? Enter their name.' })
     if (!phone && !email) return json(400, { ok: false, error: 'Enter a cell number or an email to send the link to.' })
     const token = randomBytes(18).toString('base64url')
-    const expires = new Date(Date.now() + INVITE_HOURS * 3600 * 1000).toISOString()
+    const hours = pick ? 7 * 24 : INVITE_HOURS
+    const expires = new Date(Date.now() + hours * 3600 * 1000).toISOString()
     const { data: row, error } = await sb.from('sales_practice_sessions').insert({
       trainee_id: v.trainee_id || null, trainee_name: name, class_id: v.class_id || null,
       trainer_name: who.name || null, persona_key: String(v.persona_key || ''), section: v.section,
       grade_status: 'invited', transcript: [],
-      report: { invite: { token, expires_at: expires, phone: phone || null, email: email || null, sent_by: who.name || null, ...(['fear','indifference','greed','urgency'].includes(v.impulse) ? { impulse: v.impulse } : {}) } },
+      report: { invite: { token, expires_at: expires, phone: phone || null, email: email || null, sent_by: who.name || null, ...(pick ? { pick: true, repeat: true } : {}), ...(['fear','indifference','greed','urgency'].includes(v.impulse) ? { impulse: v.impulse } : {}) } },
     }).select('id').single()
     if (error) return json(500, { ok: false, error: error.message })
     const link = `${SITE}/practice/${token}`
     const first = name.split(/\s+/)[0]
     const persona = personaByKey(v.persona_key)
-    const sms = `${first}, ${who.name || 'your trainer'} set you up a sales practice: present ${sec.label.toLowerCase()} to an AI homeowner (${persona.tagline.toLowerCase()}). Use a laptop or tablet in Chrome, ideally with headphones. Your link (good for 48 hours): ${link}`
-    const html = `${first},\n\n${who.name || 'Your trainer'} set you up a sales practice with Sales Training Customer.\n\nYou'll present ${sec.label} out loud to an AI homeowner (${persona.name}, ${persona.tagline.toLowerCase()}), who talks back. When you finish you get feedback on how it went.\n\nUse a laptop or tablet in Chrome, ideally with headphones, somewhere quiet. Your private link, good for 48 hours:\n\n${link}\n\nU.S. Shingle & Metal`
+    const what = pick ? 'one slide, the control drill, Slides 1-5 or the full presentation (you pick each time)' : sec.label.toLowerCase()
+    const good = pick ? 'practice as many times as you want for 7 days' : 'good for 48 hours'
+    const sms = `${first}, ${who.name || 'your trainer'} set you up a sales practice: present ${what} to an AI homeowner (${persona.tagline.toLowerCase()}). Use a laptop or tablet in Chrome, ideally with headphones. Your link (${good}): ${link}`
+    const html = `${first},\n\n${who.name || 'Your trainer'} set you up a sales practice with Sales Training Customer.\n\nYou'll present ${pick ? what : sec.label} out loud to an AI homeowner (${persona.name}, ${persona.tagline.toLowerCase()}), who talks back. When you finish you get feedback on how it went.\n\nUse a laptop or tablet in Chrome, ideally with headphones, somewhere quiet. Your private link (${good}):\n\n${link}\n\nU.S. Shingle & Metal`
     const [smsR, emailR] = await Promise.all([
       phone ? sendSmsViaGhl(phone, sms, { firstName: first, lastName: name.split(/\s+/).slice(1).join(' ') || 'Practice' }) : Promise.resolve({ ok: false, error: 'no phone' }),
       email ? sendEmail(email, 'Your sales practice link — U.S. Shingle & Metal', html) : Promise.resolve({ ok: false, error: 'no email' }),

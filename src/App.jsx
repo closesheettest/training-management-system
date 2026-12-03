@@ -160,6 +160,8 @@ export default function App() {
         <Route path="/review-training-day/:token" element={<ReviewTrainingDay />} />
         {/* Sales Training Customer practice link: the token is the permission, for one session. */}
         <Route path="/practice/:token" element={<PracticeInvite />} />
+        {/* /practice with no code was a blank page (Neal, 2026-12-03). */}
+        <Route path="/practice" element={<div className="min-h-screen bg-slate-50 px-4 py-10"><div className="mx-auto max-w-lg rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-700">This address needs the rest of the practice link (the code after /practice/). Open the link from your text or email, or ask your trainer for one.</div></div>} />
         <Route path="/practice-self" element={<PracticeSelf />} />
 
         {/* Public regional sales manager dashboard. The token IS the
