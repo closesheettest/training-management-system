@@ -190,7 +190,7 @@ export function HarvesterReportCard() {
               <thead>
                 <tr className="text-left text-slate-500">
                   <th className="py-1 pr-2">Date paid</th><th className="pr-2">Booked</th><th className="pr-2">Sat</th><th className="pr-2">Sit %</th>
-                  <th className="pr-2 text-emerald-700">✅ Confirmed: booked · sat · sit %</th><th className="pr-2">Not confirmed: booked · sat · sit %</th><th className="text-right">Pay</th>
+                  <th className="pr-2 text-emerald-700">✅ Confirmed</th><th className="pr-2">Not confirmed</th><th className="text-right">Pay</th>
                 </tr>
               </thead>
               <tbody>
@@ -198,10 +198,10 @@ export function HarvesterReportCard() {
                   <tr key={x.week_start} onClick={() => setWk(x.week_start)} className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 ${w?.week_start === x.week_start ? 'bg-blue-50 font-semibold' : ''}`}>
                     <td className="py-1 pr-2 whitespace-nowrap">{payday(x.week_start)}{x.upcoming ? ' (sits next week)' : x.in_progress ? ' (so far)' : ''}</td>
                     <td className="pr-2">{x.booked}</td>
-                    <td className="pr-2">{x.sits}</td>
+                    <td className="pr-2">{x.sits} of {x.ran}</td>
                     <td className="pr-2">{pc(x)}</td>
-                    <td className="pr-2 whitespace-nowrap text-emerald-800">{bc.confirmed ? `${bc.confirmed.booked} · ${bc.confirmed.sits} · ${pc(bc.confirmed)}` : '—'}</td>
-                    <td className="pr-2 whitespace-nowrap">{bc.not_confirmed ? `${bc.not_confirmed.booked} · ${bc.not_confirmed.sits} · ${pc(bc.not_confirmed)}` : '—'}</td>
+                    <td className="pr-2 whitespace-nowrap text-emerald-800">{bc.confirmed ? `${bc.confirmed.booked} booked · ${bc.confirmed.sits} of ${bc.confirmed.ran} sat · ${pc(bc.confirmed)}` : '—'}</td>
+                    <td className="pr-2 whitespace-nowrap">{bc.not_confirmed ? `${bc.not_confirmed.booked} booked · ${bc.not_confirmed.sits} of ${bc.not_confirmed.ran} sat · ${pc(bc.not_confirmed)}` : '—'}</td>
                     <td className="text-right whitespace-nowrap">{money(x.total)}</td>
                   </tr>) })}
               </tbody>
@@ -260,15 +260,15 @@ export function HarvesterReportCard() {
                   <div className="overflow-x-auto rounded border border-slate-200 px-3 py-2">
                     <div className="mb-1 text-xs font-semibold text-slate-700">⏱ How far ahead it was booked</div>
                     <table className="w-full text-xs">
-                      <thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Appointment was</th><th className="pr-2">This week: booked · sat · sit %</th><th>All weeks shown: booked · sat · sit %</th></tr></thead>
+                      <thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Appointment was</th><th className="pr-2">This week</th><th>All weeks shown</th></tr></thead>
                       <tbody>{days.map((d) => { const b = w.by_lead.find((x) => x.days === d), t = all[d]; return (
                         <tr key={d} className="border-t border-slate-100">
                           <td className="py-1 pr-2 whitespace-nowrap font-semibold">{(b || t).label}{d === 0 ? '' : ' later'}</td>
-                          <td className="pr-2 whitespace-nowrap">{b ? <>{b.booked} · {b.sits} · <b>{pct(b.sits, b.ran)}</b></> : '—'}</td>
-                          <td className="whitespace-nowrap">{t ? <>{t.booked} · {t.sits} · <b>{pct(t.sits, t.ran)}</b></> : '—'}</td>
+                          <td className="pr-2 whitespace-nowrap">{b ? <>{b.booked} booked · {b.sits} of {b.ran} sat · <b>{pct(b.sits, b.ran)}</b>{b.booked > b.ran ? <span className="text-slate-400"> ({b.booked - b.ran} not run yet)</span> : null}</> : '—'}</td>
+                          <td className="whitespace-nowrap">{t ? <>{t.booked} booked · {t.sits} of {t.ran} sat · <b>{pct(t.sits, t.ran)}</b>{t.booked > t.ran ? <span className="text-slate-400"> ({t.booked - t.ran} not run yet)</span> : null}</> : '—'}</td>
                         </tr>) })}</tbody>
                     </table>
-                    <div className="mt-1 text-[11px] text-slate-500">Days from when the harvester booked it to the appointment date. Sit % counts only appointments that have already happened.</div>
+                    <div className="mt-1 text-[11px] text-slate-500">Days from when the harvester booked it to the appointment date. Sit % = sat ÷ appointments that have already happened (ones still to come or moved to another day don't count yet). (Neal, 12/7)</div>
                   </div>
                 )
               })()}
