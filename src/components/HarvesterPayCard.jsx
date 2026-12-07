@@ -248,6 +248,30 @@ export function HarvesterReportCard() {
                   ))}
                 </div>
               )}
+              {/* ⏱ HOW FAR AHEAD IT WAS BOOKED (Neal, 2026-12-07: "out of the 16, how many were booked the next day? And then
+                  what was the sit percentage? ... the day after and what percentage, so on"). This week, plus every week shown
+                  added together so the pattern is easier to trust. From CCG harvester-pay by_lead. */}
+              {w.by_lead && (() => {
+                const all = {}
+                for (const x of weeks) for (const b of (x.by_lead || [])) { const t = all[b.days] || (all[b.days] = { label: b.label, booked: 0, sits: 0, ran: 0 }); t.booked += b.booked; t.sits += b.sits; t.ran += b.ran }
+                const days = [...new Set([...w.by_lead.map((b) => b.days), ...Object.keys(all).map(Number)])].sort((a, b) => a - b)
+                const pct = (s, r) => (r ? `${Math.round((100 * s) / r)}%` : '—')
+                return (
+                  <div className="overflow-x-auto rounded border border-slate-200 px-3 py-2">
+                    <div className="mb-1 text-xs font-semibold text-slate-700">⏱ How far ahead it was booked</div>
+                    <table className="w-full text-xs">
+                      <thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Appointment was</th><th className="pr-2">This week: booked · sat · sit %</th><th>All weeks shown: booked · sat · sit %</th></tr></thead>
+                      <tbody>{days.map((d) => { const b = w.by_lead.find((x) => x.days === d), t = all[d]; return (
+                        <tr key={d} className="border-t border-slate-100">
+                          <td className="py-1 pr-2 whitespace-nowrap font-semibold">{(b || t).label}{d === 0 ? '' : ' later'}</td>
+                          <td className="pr-2 whitespace-nowrap">{b ? <>{b.booked} · {b.sits} · <b>{pct(b.sits, b.ran)}</b></> : '—'}</td>
+                          <td className="whitespace-nowrap">{t ? <>{t.booked} · {t.sits} · <b>{pct(t.sits, t.ran)}</b></> : '—'}</td>
+                        </tr>) })}</tbody>
+                    </table>
+                    <div className="mt-1 text-[11px] text-slate-500">Days from when the harvester booked it to the appointment date. Sit % counts only appointments that have already happened.</div>
+                  </div>
+                )
+              })()}
               <div className="flex items-center justify-between rounded bg-slate-800 px-3 py-2 text-white">
                 <span className="font-semibold">Total{w.in_progress ? ' so far' : ''} · paid {payday(w.week_start)}</span>
                 <span className="text-lg font-bold">{money(w.total)}</span>
