@@ -10,6 +10,7 @@
 //
 //   GET  ?dry_run=1        who WOULD get it, sends nothing
 //   GET  ?force=1          ignore the Wednesday/noon gate (testing)
+//   GET  ?trainee_id=<id>  resend to ONE trainee now (any day, even if already sent)
 //   GET  ?class_id=<uuid>  limit to one class
 //
 // Idempotent: presentation_sent_at on the trainee row. Re-firing is a no-op.
@@ -68,6 +69,66 @@ export const handler = async (event) => {
   const todayIso = etToday()
   const dow = dayOfWeekEt(todayIso)
 
+  const results = { sent: [], skipped: [], errors: [] }
+
+  // One trainee's send (shared by the class loop and ?trainee_id= resend).
+  const sendOne = async (t, resend = false) => {
+    const who = `${t.first_name || ''} ${t.last_name || ''}`.trim()
+    if (t.presentation_sent_at && !force && !resend) { results.skipped.push({ who, reason: 'already sent' }); return }
+    if (!t.phone && !t.email) { results.skipped.push({ who, reason: 'no phone or email' }); return }
+
+    const firstName = t.first_name || 'there'
+    const managers = await loadManagers(t.region)
+    const mgrBlock = managers.length
+      ? '\n\n' + (managers.length === 1 ? 'Your manager:' : 'Your regional managers:') + '\n' +
+        managers.map((m) => `${m.name}${m.zone ? ` (${m.zone})` : ''} — ${prettyPhone(m.phone)}${m.email ? ` · ${m.email}` : ''}`).join('\n')
+      : ''
+    const message =
+      `${firstName} — here's the full presentation, start to finish.\n\n` +
+      `Listen to it on the way home and again this week. The words matter: ` +
+      `learn it the way it's delivered, not your own version of it.\n\n` +
+      `${AUDIO_URL}` +
+      `\n\nRep dashboard — pay structure, forms and everything else:\n${REP_DASHBOARD}` +
+      mgrBlock
+
+    if (dryRun) { results.sent.push({ who, dry_run: true, phone: !!t.phone, email: !!t.email }); return }
+
+    // BOTH channels — SMS alone misses anyone opted-out or on DND.
+    const channels = []
+    if (t.email) {
+      try {
+        const er = await sendEmail(t.email, 'The full presentation — U.S. Shingle & Metal', message)
+        if (er && er.ok !== false) channels.push('email')
+      } catch { /* best-effort */ }
+    }
+    if (t.phone) {
+      const sr = await sendSmsViaGhl(t.phone, message, { firstName, lastName: t.last_name || '' })
+      if (sr.ok) channels.push('sms')
+      else results.errors.push({ who, error: sr.error })
+    }
+
+    if (!channels.length) { results.skipped.push({ who, reason: 'both channels failed' }); return }
+
+    // Stamp ONLY after something actually landed. Stamping first would mark
+    // a trainee done on a send that never happened, and nothing would retry.
+    const { error: uErr } = await supabase
+      .from('trainees')
+      .update({ presentation_sent_at: new Date().toISOString() })
+      .eq('id', t.id)
+    if (uErr) results.errors.push({ who, error: `sent but not stamped: ${uErr.message}` })
+    results.sent.push({ who, channels })
+  }
+
+  // ?trainee_id=<id>: resend to ONE trainee, any day (Neal, 2026-12-07: Brian Michelin asked
+  // for the full-presentation audio again). Ignores the Wednesday gate and 'already sent'.
+  if (qp.trainee_id) {
+    const { data: t, error } = await supabase.from('trainees')
+      .select('id, first_name, last_name, phone, email, presentation_sent_at').eq('id', qp.trainee_id).maybeSingle()
+    if (error || !t) return json(404, { ok: false, error: error?.message || 'trainee not found' })
+    await sendOne(t, true)
+    return json(200, { ok: true, audio: AUDIO_URL, dry_run: dryRun, ...results })
+  }
+
   if (!force && dow !== WEDNESDAY) {
     return json(200, { ok: true, skipped: 'not Wednesday', today: todayIso })
   }
@@ -82,8 +143,6 @@ export const handler = async (event) => {
   if (qp.class_id) q = q.eq('id', qp.class_id)
   const { data: classes, error: cErr } = await q
   if (cErr) return json(500, { ok: false, error: cErr.message })
-
-  const results = { sent: [], skipped: [], errors: [] }
 
   for (const cls of classes || []) {
     const dayNumber = daysBetween(cls.week_start_date, todayIso) + 1
@@ -105,52 +164,7 @@ export const handler = async (event) => {
     if (!attendance?.length) { results.skipped.push({ class_id: cls.id, reason: 'nobody attended today' }); continue }
 
     for (const row of attendance) {
-      const t = row.trainees
-      if (!t) continue
-      const who = `${t.first_name || ''} ${t.last_name || ''}`.trim()
-      if (t.presentation_sent_at && !force) { results.skipped.push({ who, reason: 'already sent' }); continue }
-      if (!t.phone && !t.email) { results.skipped.push({ who, reason: 'no phone or email' }); continue }
-
-      const firstName = t.first_name || 'there'
-      const managers = await loadManagers(t.region)
-      const mgrBlock = managers.length
-        ? '\n\n' + (managers.length === 1 ? 'Your manager:' : 'Your regional managers:') + '\n' +
-          managers.map((m) => `${m.name}${m.zone ? ` (${m.zone})` : ''} — ${prettyPhone(m.phone)}${m.email ? ` · ${m.email}` : ''}`).join('\n')
-        : ''
-      const message =
-        `${firstName} — here's the full presentation, start to finish.\n\n` +
-        `Listen to it on the way home and again this week. The words matter: ` +
-        `learn it the way it's delivered, not your own version of it.\n\n` +
-        `${AUDIO_URL}` +
-        `\n\nRep dashboard — pay structure, forms and everything else:\n${REP_DASHBOARD}` +
-        mgrBlock
-
-      if (dryRun) { results.sent.push({ who, dry_run: true, phone: !!t.phone, email: !!t.email }); continue }
-
-      // BOTH channels — SMS alone misses anyone opted-out or on DND.
-      const channels = []
-      if (t.email) {
-        try {
-          const er = await sendEmail(t.email, 'The full presentation — U.S. Shingle & Metal', message)
-          if (er && er.ok !== false) channels.push('email')
-        } catch { /* best-effort */ }
-      }
-      if (t.phone) {
-        const sr = await sendSmsViaGhl(t.phone, message, { firstName, lastName: t.last_name || '' })
-        if (sr.ok) channels.push('sms')
-        else results.errors.push({ who, error: sr.error })
-      }
-
-      if (!channels.length) { results.skipped.push({ who, reason: 'both channels failed' }); continue }
-
-      // Stamp ONLY after something actually landed. Stamping first would mark
-      // a trainee done on a send that never happened, and nothing would retry.
-      const { error: uErr } = await supabase
-        .from('trainees')
-        .update({ presentation_sent_at: new Date().toISOString() })
-        .eq('id', t.id)
-      if (uErr) results.errors.push({ who, error: `sent but not stamped: ${uErr.message}` })
-      results.sent.push({ who, channels })
+      if (row.trainees) await sendOne(row.trainees)
     }
   }
 
