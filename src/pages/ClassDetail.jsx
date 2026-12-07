@@ -1113,9 +1113,14 @@ export default function ClassDetail() {
   const registeredSplit = (() => {
     if (cls.attendance_only) return { attending: registered, noShow: [] }
     const today = todayLocalIso()
+    // Only THIS class's days count (Neal, 2026-12-07). Jada Cruse moved over from last week's class and brought her 11/30–12/2
+    // sign-ins with her; on Monday (day 1) the page took 12/2 as "the last class day", so Jonathan Corona, registered for this
+    // week, was hidden as "stopped attending" and the summary said 4 scheduled with only 3 showing. The Kiosk already
+    // filters by class; this now matches it.
+    const inClass = (d) => d >= cls.week_start_date && (!cls.week_end_date || d <= cls.week_end_date)
     let prevDate = null
     for (const t of trainees) for (const a of (t.attendance || [])) {
-      if (a.confirmed && a.attendance_date < today && (!prevDate || a.attendance_date > prevDate)) prevDate = a.attendance_date
+      if (a.confirmed && inClass(a.attendance_date) && a.attendance_date < today && (!prevDate || a.attendance_date > prevDate)) prevDate = a.attendance_date
     }
     if (!prevDate) return { attending: registered, noShow: [] } // first day — no prior attendance yet
     const present = new Set()
