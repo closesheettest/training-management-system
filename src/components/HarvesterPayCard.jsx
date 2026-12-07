@@ -244,6 +244,7 @@ export function HarvesterReportCard() {
                           </td>
                           <td>{a.reversed ? <div><span className="font-bold text-slate-500">Reversed</span><div className="text-[11px] text-slate-500">not paid{a.override?.by ? ` · by ${a.override.by}` : ''}</div>{a.override?.id && <button type="button" disabled={!!ovBusy} onClick={() => undoNoShow(a.override.id)} className="text-[11px] text-slate-500 underline">undo</button>}</div>
                             : a.sat_earlier ? <span className="text-slate-400">{a.upcoming ? 'go-back · ' : ''}sat earlier, paid then</span>
+                            : a.rescheduled_to && !a.sat && !a.override ? <span className="text-slate-400">moved to {a.rescheduled_to}, see that row</span>
                             : a.upcoming ? <span className="text-slate-400">upcoming</span>
                             : a.override ? <div><span className="font-bold text-emerald-700">✓ Credited as sat</span>{a.override.kind === 'harvester_pay' ? <div className="text-[11px] text-slate-600">harvester paid · no charge to the rep</div> : <div className="text-[11px] text-red-700">rep no-show: $500 to {a.override.rep || 'rep'}</div>}{a.override.reason && <div className="max-w-[14rem] text-[11px] italic text-slate-600">💬 {a.override.reason}{a.override.by ? ` (${a.override.by})` : ''}</div>}<button type="button" disabled={!!ovBusy} onClick={() => editReason(a.override)} className="mr-2 text-[11px] text-blue-700 underline">✏️ edit note</button><button type="button" disabled={!!ovBusy} onClick={() => undoNoShow(a.override.id)} className="text-[11px] text-slate-500 underline">undo</button>{revBtn(a)}</div>
                             : a.sat ? <div><span className="font-bold text-emerald-700">✓ Sat</span>{a.sat_note && <div className="text-[11px] text-slate-500">{a.sat_note}</div>}</div>
@@ -276,6 +277,8 @@ export function HarvesterReportCard() {
               )}
             </div>
           ) })}
+          {/* A rescheduled appointment's ORIGINAL time no longer says "No" + pay buttons (Neal, 2026-12-07: Christopher Loretta
+              moved Fri 12/4 → Sat 12/5 and looked unpaid; the Sat row is the sit). Paying the old row would double-pay. */}
           {/* Rep no-show CHARGES moved to their own card (RepNoShowChargesCard) (Neal, 2026-11-12: "Why would it show rep
               no-show charges with William there?"). Here a harvester only sees the sit it paid them. */}
         </div>
