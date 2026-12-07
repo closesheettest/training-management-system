@@ -210,6 +210,19 @@ export function HarvesterReportCard() {
                 <Stat label={`Sits × ${money(w.plan?.per_sit ?? data.plan.per_sit)}`} v={money(w.per_sit_pay)} />
                 <Stat label={w.bonuses ? `Bonuses (${w.bonuses} × ${money(w.plan?.bonus_each ?? data.plan.bonus)})` : `Bonuses (0)${w.plan?.next_bonus_at ? ` · next at ${w.plan.next_bonus_at}` : ''}`} v={money(w.bonus_pay)} />
               </div>
+              {/* ✅ CONFIRMED vs NOT CONFIRMED (Neal, 2026-12-07): booked, sat and sit % for appointments the homeowner confirmed
+                  at the door (tapped the door-confirm text), and the same for the rest. From CCG harvester-pay by_confirm.
+                  The door-confirm step started 11/24; earlier bookings are all "not confirmed". */}
+              {w.by_confirm && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[['✅ Confirmed at the door', w.by_confirm.confirmed, 'border-emerald-300 bg-emerald-50'], ['Not confirmed', w.by_confirm.not_confirmed, 'border-slate-200 bg-slate-50']].map(([label, c, cls]) => (
+                    <div key={label} className={`rounded border px-3 py-2 ${cls}`}>
+                      <div className="text-xs font-semibold text-slate-700">{label}</div>
+                      <div className="text-sm text-slate-800">Booked <b>{c.booked}</b> · Sat <b>{c.sits}</b> · Sit % <b>{c.sit_rate == null ? '—' : `${Math.round(100 * c.sit_rate)}%`}</b> <span className="text-xs text-slate-500">({c.sits} of {c.ran} run)</span></div>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="flex items-center justify-between rounded bg-slate-800 px-3 py-2 text-white">
                 <span className="font-semibold">Total{w.in_progress ? ' so far' : ''} · paid {payday(w.week_start)}</span>
                 <span className="text-lg font-bold">{money(w.total)}</span>
@@ -225,7 +238,7 @@ export function HarvesterReportCard() {
                           {/* Booked + Assigned to (Neal, 2026-11-07): when William made it, and which rep runs it. */}
                           <td className="py-1 pr-2 whitespace-nowrap">{a.booked_when || '—'}</td>
                           <td className="pr-2 whitespace-nowrap">{a.when}{a.rescheduled_to && <div className="text-amber-700">rescheduled → {a.rescheduled_to}</div>}{a.rescheduled_from && <div className="text-slate-400">rescheduled from {a.rescheduled_from}</div>}</td>
-                          <td className="pr-2">{a.customer}<div className="text-slate-400">{a.address}</div></td>
+                          <td className="pr-2">{a.customer}{a.door_confirm === 'confirmed' && <span className="ml-1 text-[11px] font-semibold text-emerald-700">✅ confirmed</span>}<div className="text-slate-400">{a.address}</div></td>
                           <td className="pr-2 whitespace-nowrap">{a.rep || <span className="font-semibold text-amber-700">Not assigned</span>}</td>
                           <td className="pr-2">{a.source}</td>
                           <td className="pr-2">
