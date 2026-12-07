@@ -183,6 +183,31 @@ export function HarvesterReportCard() {
               {open && rep && (
               <div className="space-y-3 border-t border-slate-200 p-3">
           {rep.starts && <div className="text-xs text-slate-500">{repFirst}: counts bookings made from {fmtDay(rep.starts)}, {rep.starts.slice(0, 4)} on. Earlier bookings are on the regular commission report.</div>}
+          {/* 📅 EVERY WEEK AT ONCE (Neal, 2026-12-07: "I still want it to show each week so I can see"). One row per pay
+              week: booked, sat, sit %, then the confirmed / not-confirmed split. Tap a row to open that week's details below. */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-slate-500">
+                  <th className="py-1 pr-2">Date paid</th><th className="pr-2">Booked</th><th className="pr-2">Sat</th><th className="pr-2">Sit %</th>
+                  <th className="pr-2 text-emerald-700">✅ Confirmed: booked · sat · sit %</th><th className="pr-2">Not confirmed: booked · sat · sit %</th><th className="text-right">Pay</th>
+                </tr>
+              </thead>
+              <tbody>
+                {weeks.map((x) => { const pc = (c) => (c && c.sit_rate != null ? `${Math.round(100 * c.sit_rate)}%` : '—'); const bc = x.by_confirm || {}; return (
+                  <tr key={x.week_start} onClick={() => setWk(x.week_start)} className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 ${w?.week_start === x.week_start ? 'bg-blue-50 font-semibold' : ''}`}>
+                    <td className="py-1 pr-2 whitespace-nowrap">{payday(x.week_start)}{x.upcoming ? ' (sits next week)' : x.in_progress ? ' (so far)' : ''}</td>
+                    <td className="pr-2">{x.booked}</td>
+                    <td className="pr-2">{x.sits}</td>
+                    <td className="pr-2">{pc(x)}</td>
+                    <td className="pr-2 whitespace-nowrap text-emerald-800">{bc.confirmed ? `${bc.confirmed.booked} · ${bc.confirmed.sits} · ${pc(bc.confirmed)}` : '—'}</td>
+                    <td className="pr-2 whitespace-nowrap">{bc.not_confirmed ? `${bc.not_confirmed.booked} · ${bc.not_confirmed.sits} · ${pc(bc.not_confirmed)}` : '—'}</td>
+                    <td className="text-right whitespace-nowrap">{money(x.total)}</td>
+                  </tr>) })}
+              </tbody>
+            </table>
+            <div className="mt-1 text-[11px] text-slate-500">Tap a week to see its appointments below. Door confirm started 11/24, so earlier weeks show no confirmed appointments.</div>
+          </div>
           <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">Pay day
             <select value={w?.week_start || ''} onChange={(e) => setWk(e.target.value)} className="rounded border border-slate-300 px-2 py-1 text-sm">
