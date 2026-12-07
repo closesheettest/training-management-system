@@ -5,7 +5,7 @@ import { teamLabel, ZONE_COLORS } from '../lib/zones.js'
 import ManagerPayReport from '../components/ManagerPayReport.jsx'
 import InspectionPayReport from '../components/InspectionPayReport.jsx'
 import WilliamPayCard from '../components/WilliamPayCard.jsx'
-import HarvesterPayCard from '../components/HarvesterPayCard.jsx'
+import HarvesterPayCard, { HarvesterReportCard } from '../components/HarvesterPayCard.jsx'
 import RepNoShowChargesCard from '../components/RepNoShowChargesCard.jsx'
 import BtrCommissionReport from '../components/BtrCommissionReport.jsx'
 import PresentationActivity from '../components/PresentationActivity.jsx'
@@ -158,6 +158,7 @@ export default function RegionalManagers() {
       <ApptOpenings />
 
       <PayReports />
+      <HarvesterReportSection />
       <YearCompare />
       <InspSigningsAverage />
       <PresentationActivity />
@@ -2780,6 +2781,22 @@ function YearCompare() {
           )}
         </div>
       )}
+    </section>
+  )
+}
+
+// 📋 HARVESTER'S REPORT CARD (Neal, 2026-12-07): its own section right BELOW Pay reports, not inside it. The full
+// harvester view (every appointment, sits, sit %, status + credit tools); Pay reports keeps the trimmed pay card.
+function HarvesterReportSection() {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem('harvester_report_open') === '1' } catch { return false } })
+  const toggle = () => setOpen((o) => { try { localStorage.setItem('harvester_report_open', o ? '0' : '1') } catch { /* private */ } return !o })
+  return (
+    <section className="mb-4 rounded-xl border-2 border-lime-700 bg-white">
+      <button type="button" onClick={toggle} className="flex w-full items-center justify-between gap-2 rounded-t-lg bg-lime-700 px-4 py-3 text-left text-white">
+        <span className="text-lg font-bold">📋 Harvester's Report Card</span>
+        <span className="text-sm opacity-90">{open ? '▾ Hide' : '▸ Show'}</span>
+      </button>
+      {open && <div className="p-3"><HarvesterReportCard /></div>}
     </section>
   )
 }

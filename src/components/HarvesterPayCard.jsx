@@ -32,7 +32,10 @@ const fmtDay = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US',
 const payday = (ymd) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 11); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) }
 const money = (n) => `$${Number(n || 0).toLocaleString()}`
 
-export default function HarvesterPayCard() {
+// 📋 HARVESTER'S REPORT CARD (Neal, 2026-12-07): everything the pay card used to show (booked, sits, no sits, sit %, every
+// appointment, the status / no-show / pay-harvester / reversal tools) moved here, into its own section BELOW Pay reports.
+// The 🌾 Harvester's Pay card (default export, further down) now shows only the pay day and the appointments being paid.
+export function HarvesterReportCard() {
   const [data, setData] = useState(null)
   const [who, setWho] = useState('')
   const [busy, setBusy] = useState(false)
@@ -151,7 +154,7 @@ export default function HarvesterPayCard() {
   return (
     <div className="rounded-lg border border-slate-200">
       <button type="button" onClick={toggle} className="flex w-full items-center justify-between gap-2 rounded-t-lg bg-slate-50 px-3 py-2 text-left">
-        <span className="font-bold text-slate-800">🌾 Harvester's Pay <span className="text-xs font-normal text-slate-500">(Harvester Comp Plan)</span></span>
+        <span className="font-bold text-slate-800">📋 Harvester's Report Card <span className="text-xs font-normal text-slate-500">(every appointment, sits, sit %)</span></span>
         {/* "Load report" on the right, like the other pay reports (Neal, 2026-11-07). */}
         {data && !busy
           ? <span className="text-xs text-slate-500">{shown ? '▾' : '▸'}</span>
@@ -275,6 +278,86 @@ export default function HarvesterPayCard() {
           ) })}
           {/* Rep no-show CHARGES moved to their own card (RepNoShowChargesCard) (Neal, 2026-11-12: "Why would it show rep
               no-show charges with William there?"). Here a harvester only sees the sit it paid them. */}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 🌾 HARVESTER'S PAY, trimmed (Neal, 2026-12-07: "all I want to show is date paid, such as December 11th, and just show the
+// appointments that are being paid for"). Paid = sat or credited as sat, not reversed, not already paid in an earlier week;
+// that is the same rule CCG harvester-pay uses for the sit count, so the list always matches the total.
+const isPaid = (a) => !a.reversed && !a.sat_earlier && !a.upcoming && !!(a.override || a.sat)
+export default function HarvesterPayCard() {
+  const [data, setData] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [shown, setShown] = useState(true)
+  const [who, setWho] = useState('')
+  const [wk, setWk] = useState('')
+  async function load() {
+    setBusy(true); setErr('')
+    try {
+      const d = await fetch(`${CCG}?weeks_back=12`).then((x) => x.json())
+      if (!d.ok) throw new Error(d.error || 'Could not load')
+      setData(d)
+    } catch (x) { setErr(x.message || 'Could not load') }
+    setBusy(false)
+  }
+  const toggle = () => { if (!data) { setShown(true); if (!busy) load() } else setShown((v) => !v) }
+  function openRep(r) {
+    if (who === r.name) { setWho(''); return }
+    setWho(r.name)
+    const done = (r.weeks || []).find((x) => !x.in_progress && !x.upcoming) || r.weeks?.[0]
+    setWk(done?.week_start || '')
+  }
+  return (
+    <div className="rounded-lg border border-slate-200">
+      <button type="button" onClick={toggle} className="flex w-full items-center justify-between gap-2 rounded-t-lg bg-slate-50 px-3 py-2 text-left">
+        <span className="font-bold text-slate-800">🌾 Harvester's Pay</span>
+        {data && !busy
+          ? <span className="text-xs text-slate-500">{shown ? '▾' : '▸'}</span>
+          : <span className="rounded-md bg-brand-navy px-3 py-1.5 text-sm font-bold text-white">{busy ? 'Loading…' : 'Load report'}</span>}
+      </button>
+      {err && <div className="px-3 py-2 text-sm text-red-700">{err}</div>}
+      {data && shown && (
+        <div className="space-y-3 p-3 text-sm">
+          {(data.reps || []).length === 0 && <div className="text-slate-500">No harvesters yet.</div>}
+          {(data.reps || []).map((r) => {
+            const open = who === r.name
+            const weeks = r.weeks || []
+            const w = open ? (weeks.find((x) => x.week_start === wk) || weeks[0]) : null
+            const paid = w ? (w.appts || []).filter(isPaid) : []
+            return (
+              <div key={r.name} className={`rounded-lg border ${open ? 'border-brand-navy' : 'border-slate-200'}`}>
+                <button type="button" onClick={() => openRep(r)} className="w-full px-3 py-2 text-left font-bold text-slate-800 hover:bg-slate-50">{open ? '▾' : '▸'} {r.display || r.name}</button>
+                {open && w && (
+                  <div className="space-y-2 border-t border-slate-200 p-3">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">Date paid
+                      <select value={w.week_start} onChange={(e) => setWk(e.target.value)} className="rounded border border-slate-300 px-2 py-1 text-sm">
+                        {weeks.map((x) => <option key={x.week_start} value={x.week_start}>{payday(x.week_start)}{x.in_progress || x.upcoming ? ' (so far)' : ''}</option>)}
+                      </select>
+                    </label>
+                    <div className="flex items-center justify-between rounded bg-slate-800 px-3 py-2 text-white">
+                      <span className="font-semibold">Paid {payday(w.week_start)}{w.in_progress || w.upcoming ? ' (so far)' : ''} · {paid.length} appointment{paid.length === 1 ? '' : 's'}</span>
+                      <span className="text-lg font-bold">{money(w.total)}</span>
+                    </div>
+                    {paid.length === 0 ? <div className="text-slate-500">No appointments paid on this date.</div> : (
+                      <table className="w-full text-xs">
+                        <thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Appointment</th><th className="pr-2">Homeowner</th><th>Rep</th></tr></thead>
+                        <tbody>{paid.map((a, i) => (
+                          <tr key={i} className="border-t border-slate-100">
+                            <td className="py-1 pr-2 whitespace-nowrap">{a.when}</td>
+                            <td className="pr-2">{a.customer}<div className="text-slate-400">{a.address}</div></td>
+                            <td className="whitespace-nowrap">{a.rep || '—'}</td>
+                          </tr>))}</tbody>
+                      </table>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
     </div>
