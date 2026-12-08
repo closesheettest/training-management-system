@@ -121,6 +121,19 @@ export const handler = async (event) => {
     const presentToday = roster.filter((t) =>
       (t.attendance || []).some((a) => a.attendance_date === today && a.confirmed),
     )
+    // NOBODY HERE, NO EMAIL (Neal, 2026-12-08: St Pete week of 12/07: nobody showed up, and IT still got
+    // "create company emails" for the 4 enrolled). Company emails are only for people who signed in today.
+    // Not stamped, so a late sign-in later in the window still sends it, naming only who came.
+    if (presentToday.length === 0) {
+      results.push({
+        class_id: cls.id,
+        region: cls.region,
+        location: cls.locations?.name || null,
+        fired: false,
+        reason: `Nobody has signed in today (${roster.length} enrolled) — no provisioning notice`,
+      })
+      continue
+    }
     const nameOf = (t) => `${t.first_name || ''} ${t.last_name || ''}`.trim()
     const whoLine = presentToday.length
       ? `Signed in today (${presentToday.length} of ${roster.length}): ${presentToday.map(nameOf).join(', ')}.`
