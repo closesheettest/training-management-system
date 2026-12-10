@@ -22,6 +22,7 @@ export default function ApptOpenings() {
   // BY HOUR (Neal, 2026-11-09: "I need it broken down by each hour, how many is available for each time").
   // view 'day' = the original 5-day totals; 'hour' = one day, a column per appointment time.
   const [view, setView] = useState('hour')
+  const [saving, setSaving] = useState(false)
 
   const load = async (p) => {
     const pin = p || (() => { try { return sessionStorage.getItem(PIN_KEY) || '' } catch { return '' } })()
@@ -35,6 +36,21 @@ export default function ApptOpenings() {
       } else { setData(j); setShown(true); setNeedPin(false) }
     } catch { setErr('Could not reach CCG.') }
     setBusy(false)
+  }
+  // EXTRA SPOTS (Neal, 2026-12-10: "The override function, let's have be a part of this report"). Lets a town take more
+  // bookings at one time than it has free reps (e.g. Lakeland Saturday with only two reps working). Saved in CCG
+  // (appt_slot_overrides) and honored everywhere times are offered. Each booking on an extra spot uses it up.
+  const extraAt = (t, date, label) => t.extras?.[date]?.[label] || 0
+  const setExtra = async (t, date, label, n) => {
+    const pin = (() => { try { return sessionStorage.getItem(PIN_KEY) || '' } catch { return '' } })()
+    const name = (() => { try { return sessionStorage.getItem('rm_admin_ok_name') || '' } catch { return '' } })()
+    setSaving(true); setErr('')
+    try {
+      const j = await (await fetch(CCG, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, name, action: 'set_extra', town: t.town, date, hour: label, extra: n }) })).json()
+      if (!j.ok) setErr(j.error || 'Could not save.')
+      else await load(pin)
+    } catch { setErr('Could not reach CCG.') }
+    setSaving(false)
   }
   const toggle = () => (data ? setShown((v) => !v) : load())
   const usePin = () => { const p = pinInput.trim(); if (!p) return; try { sessionStorage.setItem(PIN_KEY, p) } catch { /* ignore */ } setPinInput(''); load(p) }
@@ -106,7 +122,7 @@ export default function ApptOpenings() {
                           : <>
                             {cols.map((c, k) => { const n = slotAt(t, c.date, c.hour)?.reps.length || 0; const on = cell && cell.town === t.town && cell.date === c.date && cell.hour === c.hour; return (
                               <td key={c.date + c.hour} className={`px-0.5 py-1 text-center ${k === 0 || cols[k - 1].date !== c.date ? 'border-l border-slate-200' : ''}`}>
-                                <button type="button" onClick={() => setCell(on ? null : { town: t.town, date: c.date, hour: c.hour })} className={`min-w-[2rem] rounded px-1.5 py-0.5 font-bold ${tone(n)} ${on ? 'ring-2 ring-brand-navy' : ''}`}>{n}</button>
+                                <button type="button" onClick={() => setCell(on ? null : { town: t.town, date: c.date, hour: c.hour })} title={extraAt(t, c.date, c.hour) ? `Includes ${extraAt(t, c.date, c.hour)} extra spot(s) set by a manager` : undefined} className={`relative min-w-[2rem] rounded px-1.5 py-0.5 font-bold ${tone(n)} ${on ? 'ring-2 ring-brand-navy' : ''}`}>{n}{extraAt(t, c.date, c.hour) > 0 && <span className="absolute -right-1.5 -top-2 rounded-full bg-violet-600 px-1 text-[9px] font-bold leading-4 text-white">+{extraAt(t, c.date, c.hour)}</span>}</button>
                               </td>) })}
                             <td className="border-l border-slate-200 px-2 py-1.5 text-center font-bold text-slate-700">{t.open}</td>
                           </>}
@@ -116,6 +132,13 @@ export default function ApptOpenings() {
                         <tr><td colSpan={cols.length + 3} className="bg-slate-50 px-3 py-2 text-xs text-slate-700">
                           <b>{t.town} · {data.dates.find((d) => d.date === cell.date)?.label} · {cell.hour}:</b>{' '}
                           {slotAt(t, cell.date, cell.hour)?.reps.length ? slotAt(t, cell.date, cell.hour).reps.join(', ') : 'nobody free (booked or blocked)'}
+                          <span className="ml-4 inline-flex items-center gap-1 align-middle">
+                            <span className="font-semibold text-violet-800">Extra spots:</span>
+                            <button type="button" disabled={saving || extraAt(t, cell.date, cell.hour) <= 0} onClick={() => setExtra(t, cell.date, cell.hour, extraAt(t, cell.date, cell.hour) - 1)} className="rounded border border-slate-300 bg-white px-2 font-bold disabled:opacity-40">−</button>
+                            <b className="min-w-[1.25rem] text-center">{extraAt(t, cell.date, cell.hour)}</b>
+                            <button type="button" disabled={saving || extraAt(t, cell.date, cell.hour) >= 10} onClick={() => setExtra(t, cell.date, cell.hour, extraAt(t, cell.date, cell.hour) + 1)} className="rounded border border-slate-300 bg-white px-2 font-bold disabled:opacity-40">+</button>
+                            <span className="text-slate-500">{saving ? 'Saving…' : `lets ${t.town} take that many more bookings at ${cell.hour} than its free reps (houses within 15 miles). Each booking uses one up.`}</span>
+                          </span>
                         </td></tr>
                       )}
                     </Fragment>
@@ -159,7 +182,7 @@ export default function ApptOpenings() {
               </tbody>
             </table>
           </div>}
-          <div className="mt-2 text-xs text-slate-400">Red = nothing open, amber = 1–2 left. Each number = reps free at that time (each rep counts once per time slot). Sundays have no times.</div>
+          <div className="mt-2 text-xs text-slate-400">Red = nothing open, amber = 1–2 left. Each number = reps free at that time (each rep counts once per time slot). Sundays have no times. A purple +n = extra spots a manager added (tap the number to change them).</div>
         </div>
       )}
     </section>
