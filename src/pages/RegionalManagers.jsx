@@ -1803,7 +1803,11 @@ tr.tot td{font-weight:800;border-top:2px solid #cbd5e1;background:#f8fafc}
                   <span><span className="text-[10px] uppercase opacity-70">Sat</span> <b>{data.totals.hvSat ?? '—'}</b></span>
                   <span><span className="text-[10px] uppercase opacity-70">Sit %</span> <b>{data.totals.hvAp ? Math.round((100 * (data.totals.hvSat || 0)) / data.totals.hvAp) + '%' : '—'}</b></span>
                   <span><span className="text-[10px] uppercase opacity-70">Sold</span> <b>{data.totals.hvSl ?? '—'}</b></span>
-                  <span><span className="text-[10px] uppercase opacity-70">%</span> <b>{data.totals.hvAp != null ? (data.totals.hvPct || 0) + '%' : '—'}</b></span>
+                  <span><span className="text-[10px] uppercase opacity-70">Net</span> <b>{data.totals.hvAp != null ? (data.totals.hvPct || 0) + '%' : '—'}</b></span>
+                  {/* Gross close (Neal, 2026-12-13): sold + credit denials ÷ sat, like the TOTAL row. A credit denial is a sale
+                      the rep made in the field that the finance company turned down. Older cached weeks have no hvCd: —. */}
+                  <span title="Credit denials: sales the finance company turned down"><span className="text-[10px] uppercase opacity-70">CD</span> <b>{data.totals.hvCd ?? '—'}</b></span>
+                  <span title="Gross close: sold + credit denials ÷ sat"><span className="text-[10px] uppercase opacity-70">Gross</span> <b className="text-emerald-200">{data.totals.hvGrossPct != null ? data.totals.hvGrossPct + '%' : '—'}</b></span>
                   <span><span className="text-[10px] uppercase opacity-70">$</span> <b>${(data.totals.hvAmt || 0).toLocaleString()}</b></span>
                 </div>
                 {(data.totals.hvBy || []).map((h) => (
@@ -1812,6 +1816,8 @@ tr.tot td{font-weight:800;border-top:2px solid #cbd5e1;background:#f8fafc}
                     <span><span className="text-[10px] uppercase opacity-70">Apt</span> <b>{h.ap}</b></span>
                     <span><span className="text-[10px] uppercase opacity-70">Sat</span> <b>{h.sat}</b></span>
                     <span><span className="text-[10px] uppercase opacity-70">Sold</span> <b>{h.sl}</b></span>
+                    {h.grossPct != null && <span><span className="text-[10px] uppercase opacity-70">CD</span> <b>{h.cd || 0}</b></span>}
+                    {h.grossPct != null && <span><span className="text-[10px] uppercase opacity-70">Gross</span> <b>{h.grossPct}%</b></span>}
                     <span><span className="text-[10px] uppercase opacity-70">$</span> <b>${(h.amt || 0).toLocaleString()}</b></span>
                   </div>
                 ))}
