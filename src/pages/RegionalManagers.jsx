@@ -1277,8 +1277,7 @@ function PendingToSales() {
                     <span className="text-xs text-slate-500">{z.zone}</span>
                   </span>
                   <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm text-slate-700">
-                    <span title="New pendings that entered in the selected period"><span className="text-[10px] uppercase text-slate-400">+ Added</span> <b>{zt.new_entered}</b></span>
-                    <span title="All pendings since Jun 1"><span className="text-[10px] uppercase text-slate-400">Total</span> <b>{zt.entered}</b></span>
+                    <span title="Deals that entered pending in the selected period"><span className="text-[10px] uppercase text-slate-400">Entered</span> <b>{zt.entered}</b></span>
                     <span className="text-emerald-700"><span className="text-[10px] uppercase text-slate-400">Sold</span> <b>{zt.sold}</b></span>
                     <span className="text-red-700"><span className="text-[10px] uppercase text-slate-400">Lost</span> <b>{zt.lost}</b></span>
                     <span className="text-sky-700"><span className="text-[10px] uppercase text-slate-400">Open</span> <b>{zt.still}</b></span>
@@ -1293,8 +1292,7 @@ function PendingToSales() {
                       <thead>
                         <tr className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-400">
                           <th className="px-3 py-1.5">Rep <span className="font-normal normal-case text-slate-400">· tap for deals</span></th>
-                          <th className="px-3 py-1.5 text-right" title="Entered pending in the selected period">+ Added</th>
-                          <th className="px-3 py-1.5 text-right" title="Total entered pending since Jun 1">Total</th>
+                          <th className="px-3 py-1.5 text-right" title="Entered pending in the selected period">Entered</th>
                           <th className="px-3 py-1.5 text-right">Converted</th>
                           <th className="px-3 py-1.5 text-right">$ Sold</th>
                           <th className="px-3 py-1.5 text-right">Lost</th>
@@ -1311,7 +1309,6 @@ function PendingToSales() {
                             <Fragment key={rk}>
                               <tr className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => toggleRep(rk)}>
                                 <td className="px-3 py-1.5 font-medium text-slate-700">{repOpen ? '▾ ' : '▸ '}{r.rep}</td>
-                                <td className="px-3 py-1.5 text-right font-bold">{r.new_entered}</td>
                                 <td className="px-3 py-1.5 text-right">{r.entered}</td>
                                 <td className="px-3 py-1.5 text-right text-emerald-700 font-semibold">{r.sold}</td>
                                 <td className="px-3 py-1.5 text-right text-emerald-700">{r.sold_amt ? money(r.sold_amt) : '—'}</td>
@@ -1346,7 +1343,6 @@ function PendingToSales() {
                         })}
                         <tr className="border-t-2 border-slate-300 bg-slate-50 font-extrabold text-slate-800">
                           <td className="px-3 py-1.5">Zone total</td>
-                          <td className="px-3 py-1.5 text-right">{zt.new_entered}</td>
                           <td className="px-3 py-1.5 text-right">{zt.entered}</td>
                           <td className="px-3 py-1.5 text-right text-emerald-700">{zt.sold}</td>
                           <td className="px-3 py-1.5 text-right text-emerald-700">{zt.sold_amt ? money(zt.sold_amt) : '—'}</td>
@@ -1367,8 +1363,7 @@ function PendingToSales() {
             <div className="rounded-lg border border-slate-800 bg-slate-900 p-4 text-white">
               <div className="text-sm font-bold">🏢 Company total</div>
               <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <span><span className="text-[10px] uppercase text-slate-400">+ Added (period)</span> <b>{t.new_entered}</b></span>
-                <span><span className="text-[10px] uppercase text-slate-400">Total entered</span> <b>{t.entered}</b></span>
+                <span><span className="text-[10px] uppercase text-slate-400" title="Deals that entered pending in the selected period">Entered</span> <b>{t.entered}</b></span>
                 <span className="text-emerald-300"><span className="text-[10px] uppercase text-slate-400">Sold</span> <b>{t.sold}</b></span>
                 <span className="text-emerald-300"><span className="text-[10px] uppercase text-slate-400">$ Sold</span> <b>{t.sold_amt ? money(t.sold_amt) : '—'}</b></span>
                 <span className="text-red-300"><span className="text-[10px] uppercase text-slate-400">Lost</span> <b>{t.lost}</b></span>
