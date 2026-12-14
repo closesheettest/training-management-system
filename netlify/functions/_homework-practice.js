@@ -14,7 +14,7 @@ export const PRACTICE_BY_DAY = {
   // ... as many times as you want." pick: the rep chooses on the link each run (practice-invite.js PICKS).
   3: { section: 'full', persona_key: 'welcome', hours: 7 * 24, repeat: true, pick: true },
 }
-async function makePracticeLink(supabase, siteUrl, t, classId, cfg) {
+export async function makePracticeLink(supabase, siteUrl, t, classId, cfg) {
   try {
     const token = randomBytes(18).toString('base64url')
     const { error } = await supabase.from('sales_practice_sessions').insert({

@@ -17,7 +17,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { sendSmsViaGhl } from './_ghl.js'
 import { sendEmail } from './_email.js'
-import { practiceLine, lastPracticeError } from './_homework-practice.js'
+import { practiceLine, lastPracticeError, makePracticeLink, PRACTICE_BY_DAY } from './_homework-practice.js'
 
 export const handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' })
@@ -31,6 +31,25 @@ export const handler = async (event) => {
 
   const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY)
   const siteUrl = (process.env.PUBLIC_SITE_URL || process.env.URL || 'https://trainingmanagementsys.netlify.app').replace(/\/$/, '')
+
+  // TRAINER LINK ON ITS OWN (Neal, 2026-12-14: Brian Michelin "never received anything"; "it has nothing to do with
+  // the homework. I just want to send him a link that he can use the trainer full board"). The same pick-each-time
+  // link as the Day 3 homework (one slide / control drill / Slides 1-5 / full, as many runs as he wants, 7 days),
+  // but its own plain message with no homework wording. Text + email both (TMS rule). Touches no homework stamp.
+  if (body.trainer_link) {
+    const { data: t } = await supabase.from('trainees').select('id, first_name, last_name, phone, email, company_email').eq('id', trainee_id).maybeSingle()
+    if (!t) return json(404, { error: 'Trainee not found' })
+    const link = await makePracticeLink(supabase, siteUrl, t, class_id, PRACTICE_BY_DAY[3])
+    if (!link) return json(200, { ok: false, error: `No practice link: ${lastPracticeError || 'unknown'}` })
+    const first = t.first_name || 'there'
+    const msg = `Hi ${first}, here is your link to the AI sales trainer. Practice one slide, the control drill, Slides 1-5 or the full presentation, as many times as you want for the next 7 days. Use a laptop or tablet in Chrome, with headphones, somewhere quiet:\n${link}`
+    const to = [...new Set([t.email, t.company_email].filter(Boolean))]
+    const [emails, sms] = await Promise.all([
+      Promise.all(to.map((a) => sendEmail(a, 'Your AI sales trainer link — U.S. Shingle & Metal', msg).catch((x) => ({ ok: false, error: x.message })))),
+      t.phone ? sendSmsViaGhl(t.phone, msg, { firstName: first, lastName: t.last_name || '' }) : Promise.resolve({ ok: false, error: 'no phone' }),
+    ])
+    return json(200, { ok: true, trainer_link: true, link, emails: to.map((a, i) => ({ to: a, ok: emails[i]?.ok !== false, id: emails[i]?.id || null })), sms: !!sms?.ok, sms_id: sms?.messageId || null, sms_error: sms?.ok ? undefined : sms?.error })
+  }
 
   // 1. Class → today's training day_number (or an explicit override).
   const { data: cls, error: cErr } = await supabase
