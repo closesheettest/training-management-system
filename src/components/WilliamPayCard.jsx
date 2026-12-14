@@ -8,6 +8,9 @@ const CCG = 'https://free-roof-inspections.netlify.app/.netlify/functions/willia
 const fmtDay = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 // PAYDAY: the Friday after the week ends — Monday + 11 days, same as inspection pay
 // (Neal, 2026-09-30: "his payday is on Friday as well").
+// The month a week is PAID in (Neal, 2026-12-14: the Nov 30 – Dec 6 week is paid Fri Dec 11, so it belongs under
+// December, "it should be [in] William's pay" for December, not filed by the day the week starts).
+const payMonth = (ymd) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 11); return d.toISOString().slice(0, 7) }
 const payday = (ymd) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 11); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) }
 const money = (n) => `$${Number(n || 0).toLocaleString()}`
 
@@ -34,7 +37,7 @@ export default function WilliamPayCard() {
       setData(d)
       if (!pickWk) {
         const done = d.weeks.find((w) => !w.in_progress) || d.weeks[0]
-        if (done) { setMonth(done.week_start.slice(0, 7)); setPickWk(done.week_start); setOpenWk(done.week_start) }
+        if (done) { setMonth(payMonth(done.week_start)); setPickWk(done.week_start); setOpenWk(done.week_start) }
       }
     } catch (x) { setErr(x.message || 'Could not load') }
     setBusy(false)
@@ -57,10 +60,10 @@ export default function WilliamPayCard() {
       {err && <div className="mt-2 text-sm font-semibold text-red-700">{err}</div>}
       {data && shown && (() => {
         const monthLabel = (ym) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-        const months = [...new Set(data.weeks.map((w) => w.week_start.slice(0, 7)))]
-        const inMonth = data.weeks.filter((w) => w.week_start.slice(0, 7) === month)
+        const months = [...new Set(data.weeks.map((w) => payMonth(w.week_start)))]
+        const inMonth = data.weeks.filter((w) => payMonth(w.week_start) === month)
         const shownWeeks = pickWk === 'all' ? inMonth : data.weeks.filter((w) => w.week_start === pickWk)
-        const pickMonth = (ym) => { setMonth(ym); const first = data.weeks.find((w) => w.week_start.slice(0, 7) === ym); setPickWk(first ? first.week_start : 'all'); setOpenWk(first ? first.week_start : null) }
+        const pickMonth = (ym) => { setMonth(ym); const first = data.weeks.find((w) => payMonth(w.week_start) === ym); setPickWk(first ? first.week_start : 'all'); setOpenWk(first ? first.week_start : null) }
         return (
         <div className="mt-3 overflow-x-auto">
           <div className="mb-2 flex flex-wrap items-center gap-2">
