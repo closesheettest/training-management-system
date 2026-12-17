@@ -13,6 +13,9 @@ export default async (request, context) => {
     if (!slug || !(res.headers.get('content-type') || '').includes('text/html')) return res
     const info = await fetch(`${url.origin}/.netlify/functions/meet`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'info', room: slug }),
+      // Give up after 3 s and serve the plain page (Neal, 2026-12-17: joining the sales training room showed
+      // "This edge function has crashed" — a slow room lookup must never stop the page from opening).
+      signal: AbortSignal.timeout(3000),
     }).then((r) => r.json()).catch(() => null)
     const r = info?.ok ? info.room : null
     if (!r) return res
@@ -30,7 +33,7 @@ export default async (request, context) => {
       `<meta property="og:url" content="${esc(url.origin + url.pathname)}" />`,
       ...(img ? [`<meta property="og:image" content="${esc(img)}" />`, `<meta name="twitter:card" content="summary_large_image" />`] : []),
     ].join('\n    ')
-    const html = (await res.text()).replace(/<title>[^<]*<\/title>/, tags)
+    const html = (await res.clone().text()).replace(/<title>[^<]*<\/title>/, tags)
     const headers = new Headers(res.headers)
     headers.delete('content-length')
     return new Response(html, { status: res.status, headers })
