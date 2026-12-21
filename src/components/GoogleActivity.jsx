@@ -3,7 +3,7 @@
 // been any activity on it. It will be a good checks and balance."
 // The page is CCG's Google Ads booking page (sign.shingleusa.com/?mode=book, Prime Marketing's ads). CCG logs every
 // step (doorcard.js, kind 'ads'); this reads it with the admin PIN: visitors, Prime form hand-offs, address checks,
-// bookings, call-backs, plus the JobNimbus "Web Search" jobs from the same days as the check that bookings landed.
+// bookings, call-backs, plus the JobNimbus "Google PPC" jobs from the same days as the check that bookings landed.
 import { useState } from 'react'
 
 const CCG = 'https://free-roof-inspections.netlify.app/.netlify/functions/doorcard'
@@ -45,7 +45,7 @@ export default function GoogleActivity() {
     ['Entered an address', t.lookups, `${t.no_times || 0} got no times`],
     ['Booked', t.booked, 'appointments booked'],
     ['Asked for a call', t.calls, 'office got a text to call'],
-    ['In JobNimbus', jnCount, 'jobs with source "Web Search"'],
+    ['In JobNimbus', jnCount, 'jobs with source "Google PPC"'],
   ]
 
   return (
@@ -83,7 +83,7 @@ export default function GoogleActivity() {
                 ))}
               </div>
               {jnCount != null && (t.booked || 0) + (t.calls || 0) > 0 && jnCount < (t.booked || 0) && (
-                <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">⚠️ {t.booked} booked on the page but only {jnCount} "Web Search" job{jnCount === 1 ? '' : 's'} in JobNimbus. Check the bookings below.</div>
+                <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">⚠️ {t.booked} booked on the page but only {jnCount} "Google PPC" job{jnCount === 1 ? '' : 's'} in JobNimbus. Check the bookings below.</div>
               )}
               {!data.by_day.length && <div className="rounded-md bg-slate-50 px-3 py-4 text-center text-sm text-slate-600">No activity on the Google Ads page in the last {data.days} days.</div>}
               {!!data.by_day.length && (
@@ -118,7 +118,7 @@ export default function GoogleActivity() {
                 </div>
               )}
               <div>
-                <div className="mb-1 text-sm font-bold text-brand-navy">JobNimbus check: "Web Search" jobs created in these {data.days} days</div>
+                <div className="mb-1 text-sm font-bold text-brand-navy">JobNimbus check: "Google PPC" jobs created in these {data.days} days</div>
                 {data.jn_web_search == null ? <div className="text-sm text-slate-500">Couldn't reach JobNimbus just now.</div>
                   : !data.jn_web_search.length ? <div className="text-sm text-slate-500">None.</div>
                     : (
