@@ -1711,7 +1711,7 @@ tr.tot td{font-weight:800;border-top:2px solid #cbd5e1;background:#f8fafc}
                             <td className="px-2 py-1.5 text-right font-bold text-indigo-700">{r.appts ? r.pct + '%' : '—'}</td>
                             <td className="px-2 py-1.5 text-right font-semibold text-emerald-700" title="funded sales + credit denials ÷ appts">{r.appts ? r.grossPct + '%' : '—'}</td>
                             <td className="px-2 py-1.5 text-right text-amber-700" title={r.resitAp ? `${r.resitSl} of ${r.resitAp} re-booked sits closed` : 'no re-booked sits this period'}>{r.resitAp ? <>{r.resitSl}/{r.resitAp}<span className="text-[10px] text-amber-500"> ({r.resitPct}%)</span></> : '—'}</td>
-                            <td className="px-2 py-1.5 text-right text-sky-700 font-semibold">{r.pendAp || 0}<span className="text-[10px] text-sky-500"> ({r.pendPct || 0}%)</span></td>
+                            <td className="px-2 py-1.5 text-right text-sky-700 font-semibold">{r.pendAp || 0}<span className="text-[10px] text-sky-500"> ({r.pendPct || 0}%)</span>{r.pendSold ? <div className="text-[10px] font-normal text-sky-600" title="Sales this period that had been Sit - Pending first">{r.pendSold} sold from pend</div> : null}</td>
                             <td className="px-2 py-1.5 text-right text-rose-700 font-semibold" title={`${r.cxl || 0} cancelled · $${(r.cxlAmt || 0).toLocaleString()}`}>{r.cxl || 0}<span className="text-[10px] text-rose-500"> ({r.cxlPct || 0}%)</span></td>
                             {cg.money && <td className="px-2 py-1.5 text-right text-slate-600">${(r.harvAmt || 0).toLocaleString()}</td>}
                             {cg.money && <td className="px-2 py-1.5 text-right text-slate-600">${(r.compAmt || 0).toLocaleString()}</td>}
@@ -1749,7 +1749,7 @@ tr.tot td{font-weight:800;border-top:2px solid #cbd5e1;background:#f8fafc}
                           <td className="px-2 py-1.5 text-right text-indigo-700">{zt.appts ? zt.pct + '%' : '—'}</td>
                           <td className="px-2 py-1.5 text-right text-emerald-700">{zt.appts ? zt.grossPct + '%' : '—'}</td>
                           <td className="px-2 py-1.5 text-right text-amber-700" title={zt.resitAp ? `${zt.resitSl} of ${zt.resitAp} re-booked sits closed` : 'no re-booked sits this period'}>{zt.resitAp ? <>{zt.resitSl}/{zt.resitAp}<span className="text-[10px] text-amber-500"> ({zt.resitPct}%)</span></> : '—'}</td>
-                          <td className="px-2 py-1.5 text-right text-sky-700">{zt.pendAp || 0}<span className="text-[10px] text-sky-500"> ({zt.pendPct || 0}%)</span></td>
+                          <td className="px-2 py-1.5 text-right text-sky-700">{zt.pendAp || 0}<span className="text-[10px] text-sky-500"> ({zt.pendPct || 0}%)</span>{zt.pendSold ? <div className="text-[10px] font-normal text-sky-600" title="Sales this period that had been Sit - Pending first">{zt.pendSold} sold from pend</div> : null}</td>
                           <td className="px-2 py-1.5 text-right text-rose-700 font-semibold" title={`${zt.cxl || 0} cancelled · $${(zt.cxlAmt || 0).toLocaleString()}`}>{zt.cxl || 0}<span className="text-[10px] text-rose-500"> ({zt.cxlPct || 0}%)</span></td>
                           {cg.money && <td className="px-2 py-1.5 text-right">${(zt.harvAmt || 0).toLocaleString()}</td>}
                           {cg.money && <td className="px-2 py-1.5 text-right">${(zt.compAmt || 0).toLocaleString()}</td>}
@@ -1842,6 +1842,9 @@ tr.tot td{font-weight:800;border-top:2px solid #cbd5e1;background:#f8fafc}
                   <span className="w-24 font-bold">Pending</span>
                   <span><span className="text-[10px] uppercase opacity-70">Still working</span> <b>{data.totals.pendAp}</b></span>
                   <span><span className="text-[10px] uppercase opacity-70">Pend %</span> <b>{data.totals.pendPct}%</b></span>
+                  {/* ⏳ Pending → sold (Neal, 2026-12-21: "I can't see where it's even saying what was a pending to sold conversion"). */}
+                  {data.totals.pendSold != null && <span title="This period's sales that had been Sit - Pending first"><span className="text-[10px] uppercase opacity-70">Sold from a pending</span> <b>{data.totals.pendSold}</b> <span className="opacity-80">({data.totals.pendSoldPct ?? 0}% of sales)</span></span>}
+                  {data.totals.pendIn != null && <span title="Deals that went Sit - Pending in this period, and how many of them have sold so far"><span className="text-[10px] uppercase opacity-70">Pending → sold</span> <b>{data.totals.pendInSold}/{data.totals.pendIn}</b> <span className="opacity-80">({data.totals.pendConvPct ?? 0}%)</span></span>}
                 </div>
                 {/* Cancellations — sold in this period, since cancelled (Lost in JN). Neal, 2026-10-11. */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-rose-200">
