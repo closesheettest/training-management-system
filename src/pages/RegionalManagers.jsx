@@ -16,6 +16,7 @@ import CompanyCalendar from '../components/CompanyCalendar.jsx'
 import ApptOpenings from '../components/ApptOpenings.jsx'
 import MailResponseReport from '../components/MailResponseReport.jsx'
 import CompAgreementAudit from '../components/CompAgreementAudit.jsx'
+import GoogleActivity from '../components/GoogleActivity.jsx'
 
 // Admin hub for the regional-manager program. One place to grab any
 // manager's private dashboard link ("where do I go again?") and to see,
@@ -158,6 +159,7 @@ export default function RegionalManagers() {
       <ApptOpenings />
 
       <PayReports />
+      <GoogleActivity />{/* 🔎 Google Ads booking page tracker (Neal, 2026-12-21) */}
       <HarvesterReportSection />
       <YearCompare />
       <InspSigningsAverage />
