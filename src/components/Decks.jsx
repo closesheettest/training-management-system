@@ -33,7 +33,7 @@ export const DECKS = [
   // to the room (synced), 2) present the how-to slides, whose last slide has the presenter's 📲 Send
   // DoorDispatcher access button, 3) on their link they watch the HOW-TO video, then take the test.
   // Kept apart from the older flows so the old ones can be deleted later.
-  { key: 'ddv', week: 'A', flow: 'new', label: '🆕 New flow (Oct 6) · 1. Video: Why we use DoorDispatcher', type: 'video', url: 'https://ddtajhfsnlzgsejtvoaz.supabase.co/storage/v1/object/public/harvest-training/why_jr.mp4' },
+  { key: 'ddv', week: 'A', lib: true, flow: 'new', label: '🆕 New flow (Oct 6) · 1. Video: Why we use DoorDispatcher', type: 'video', url: 'https://ddtajhfsnlzgsejtvoaz.supabase.co/storage/v1/object/public/harvest-training/why_jr.mp4' },
   // 📚 THE PRESENTATION LIBRARY (Neal, 2026-10-18: "some one-off presentation section … certain presentations already
   // attached to these calls … then I can just attach which one I want to present"). lib: true = offered in EVERY room's
   // 📊 Present menu; a room's own `decks` (Meeting Room Setup → Attached presentations) are listed first.
@@ -41,7 +41,10 @@ export const DECKS = [
   { key: 'oba', lib: true, label: 'Outbound Dispatch · Your admin page (Jeff)', type: 'reveal', url: '/outbound-admin/' },
   { key: 'obc', lib: true, label: 'Outbound Dispatch · The calling page (callers)', type: 'reveal', url: '/outbound-calling/' },
   { key: 'raise', lib: true, label: 'Everybody Gets a Raise · new pay + metal pricing (company meeting)', type: 'reveal', url: '/raise/' },
-  { key: 'ddd', week: 'A', flow: 'new', label: '🆕 New flow (Oct 6) · 2. Slides: How to use DoorDispatcher', type: 'reveal', url: '/doordispatcher-intro/', endAction: '📲 Send DoorDispatcher access to everyone in this meeting' },
+  // DoorDispatcher (Zilla Field) videos + slides in EVERY room (Neal, 2026-12-22: training Dalton one-on-one in a regular
+  // meeting, "I want access to door dispatcher ... can you put it on the meeting?"): lib puts them under "Something else".
+  { key: 'ddh', week: 'A', lib: true, flow: 'new', label: 'Video: How to use DoorDispatcher (Zilla Field), 13 min', type: 'video', url: 'https://ddtajhfsnlzgsejtvoaz.supabase.co/storage/v1/object/public/harvest-training/howto.mp4' },
+  { key: 'ddd', week: 'A', lib: true, flow: 'new', label: '🆕 New flow (Oct 6) · 2. Slides: How to use DoorDispatcher', type: 'reveal', url: '/doordispatcher-intro/', endAction: '📲 Send DoorDispatcher access to everyone in this meeting' },
 ]
 // Decks belong to the training rooms only (Neal, 2026-10-06: on the 8 AM meeting "none of these need
 // to show up"). Week A's room shows Week A decks, Week B's shows Week B's, a 'both' training room both.
