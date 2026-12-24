@@ -19,7 +19,7 @@ import {
   useTracks, useRoomInfo, useSpeakingParticipants, useParticipants, useLocalParticipant, useCreateLayoutContext, isTrackReference, useRoomContext,
 } from '@livekit/components-react'
 import { ReactionsOverlay, ReactButton, reactionsFor } from '../components/Reactions.jsx'
-import { Track, RoomEvent, ParticipantEvent, VideoPresets, DisconnectReason } from 'livekit-client'
+import { Track, RoomEvent, ParticipantEvent, VideoPresets, ScreenSharePresets, DisconnectReason } from 'livekit-client'
 import '@livekit/components-styles'
 import MeetPractice from '../components/MeetPractice.jsx'
 import ScripturePanel from '../components/ScripturePanel.jsx'
@@ -74,6 +74,14 @@ function KeepDevices({ choices }) {
   return null
 }
 
+// SHARP SCREEN SHARE (Nikki, 2026-12-24: "the screen is blurry"). The room keeps cameras smooth by softening the
+// picture; a shared screen needs the opposite: keep the text sharp and drop frames instead. Captured up to 1440p
+// (LiveKit's default is 1080p), with a readable 720p copy for small windows and slow connections (default: half size).
+const SHARE_CAPTURE = { audio: true, selfBrowserSurface: 'include', contentHint: 'detail', resolution: { width: 2560, height: 1440, frameRate: 15 } }
+const SHARE_PUBLISH = { degradationPreference: 'maintain-resolution', screenShareEncoding: { maxBitrate: 5_000_000, maxFramerate: 15 }, screenShareSimulcastLayers: [ScreenSharePresets.h720fps15] }
+// Retina screens ask for the pixels they really show (LiveKit counts a 2x screen as 1x). Read once: a change of
+// room options mid-meeting would reconnect the meeting.
+const PIXEL_DENSITY = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
 // 🎛 THE BOTTOM BAR (Neal, 2026-10-06: "the microphone and camera should list which one you're using by
 // looking at it, not having to click it"). LiveKit's ControlBar, rebuilt from its own parts so each button
 // shows the device in use under its name ("Camera · FaceTime HD Camera"); the ⌄ menu still switches it.
@@ -121,7 +129,7 @@ function MeetControls({ mic, screenShare, reactions, guardLeave, canRaise = fals
       {/* iPhone / iPad browsers can't share a screen at all (Neal, 2026-10-06: Sam on his iPhone) — say so
           instead of a button that silently does nothing. */}
       {screenShare && (navigator.mediaDevices?.getDisplayMedia
-        ? <TrackToggle source={Track.Source.ScreenShare} captureOptions={{ audio: true, selfBrowserSurface: 'include' }} showIcon>Share screen</TrackToggle>
+        ? <TrackToggle source={Track.Source.ScreenShare} captureOptions={SHARE_CAPTURE} publishOptions={SHARE_PUBLISH} showIcon>Share screen</TrackToggle>
         : <button className="lk-button meet-noshare" disabled title="Phones and tablets can't share their screen from a browser. Use a computer (Chrome or Edge)." onClick={() => window.alert("Screen sharing needs a computer (Chrome or Edge). iPhones and iPads don't let a website share the screen.")} style={{ opacity: 0.6 }}>Share screen (computer only)</button>)}
       {reactions && <ReactButton choices={reactions} />}
       {canRaise && <RaiseHand />}
@@ -1713,7 +1721,7 @@ export default function Meet() {
         // when the connection or computer is stretched, keep the FRAME RATE and soften the picture
         // instead of stuttering; a little more bitrate; viewers only get the size they display.
         options={{
-          adaptiveStream: true, dynacast: true,
+          adaptiveStream: { pixelDensity: PIXEL_DENSITY }, dynacast: true,
           videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
           publishDefaults: { videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 }, videoSimulcastLayers: [VideoPresets.h360, VideoPresets.h540], degradationPreference: 'maintain-framerate' },
         }}
