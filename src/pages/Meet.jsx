@@ -923,8 +923,11 @@ function Stage({ room, auth, isHost, micLocked = false, breakoutN = 0 }) {
         {!isHost && <TitleBar room={room} auth={auth} isHost={isHost} />}
         {/* 📱 PHONES (Neal, 2026-10-06: "on my phone it is cutting off tools on top and bottom"): both bars
             wrap onto a second line instead of running off the screen; device names + the "computer only"
-            share button are hidden there to save room. */}
-        <style>{'/* 🔴 Leave: solid red so nobody misses it (Neal, 2026-10-08 — DeWayne couldn\'t find it; one Leave, bottom bar) */.lk-disconnect-button{background:#dc2626!important;color:#fff!important;font-weight:800!important;border:none!important}@media (max-width: 760px){.meet-topbar{flex-wrap:wrap;row-gap:6px;padding:6px 8px!important}.meet-topbar button{padding:5px 9px!important;font-size:12px!important}.lk-control-bar{flex-wrap:wrap;justify-content:center;gap:6px;padding:6px!important;height:auto!important}.lk-control-bar .lk-button{padding:7px 10px;font-size:13px}.meet-devname,.meet-noshare{display:none!important}}'}</style>
+            share button are hidden there to save room.
+            The bottom bar grows to fit every button (Neal, 2026-12-28: one iPhone had no emoji button). It was held to
+            one row's height, so on a zoomed or smaller iPhone React, Raise hand, Chat and Leave sat below the screen;
+            a phone turned sideways lost Chat and Leave off the edge. The chat box sits just above the taller bar. */}
+        <style>{'/* 🔴 Leave: solid red so nobody misses it (Neal, 2026-10-08 — DeWayne couldn\'t find it; one Leave, bottom bar) */.lk-disconnect-button{background:#dc2626!important;color:#fff!important;font-weight:800!important;border:none!important}@media (max-width: 760px){.meet-topbar{flex-wrap:wrap;row-gap:6px;padding:6px 8px!important}.meet-topbar button{padding:5px 9px!important;font-size:12px!important}}@media (max-width: 760px),(max-height: 480px){.lk-control-bar{flex-wrap:wrap;justify-content:center;gap:6px;padding:6px!important;height:auto!important;max-height:none!important;flex-shrink:0}.lk-control-bar .lk-button-group{height:auto!important}.lk-control-bar .lk-button{padding:7px 10px;font-size:13px}.meet-devname,.meet-noshare{display:none!important}}@media (max-width: 600px){.lk-chat{bottom:87px!important}}@media (max-width: 355px){.lk-chat{bottom:123px!important}}'}</style>
         <div className="meet-topbar" style={{ display: 'flex', gap: 6, padding: '6px 12px', alignItems: 'center', background: lookOf(room).bg }}>
           {/* 🚪 LEAVE AT THE TOP ON A PHONE (DeWayne, 2026-10-13: "there is no leave button" — on an iPhone the bottom bar
               can sit under Safari's toolbar). Same Leave as the bottom bar, recording check included. */}
