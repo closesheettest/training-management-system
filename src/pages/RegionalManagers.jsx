@@ -171,9 +171,7 @@ export default function RegionalManagers() {
 
       <PayReports />
       <GoogleActivity />{/* 🔎 Google Ads booking page tracker (Neal, 2026-12-21) */}
-      <HarvesterReportSection />
-      <ReportSection name="scout" title="🧭 Scout's Report Card" tone="border-sky-700" bar="bg-sky-700"><ScoutReportCard /></ReportSection>
-      <ReportSection name="hanger" title="🚪 Hanger's Report Card" tone="border-orange-700" bar="bg-orange-700"><HangerReportCard /></ReportSection>
+      <ReportCards />
       <YearCompare />
       <InspSigningsAverage />
       <PresentationActivity />
@@ -2804,34 +2802,19 @@ function YearCompare() {
   )
 }
 
-// 📋 HARVESTER'S REPORT CARD (Neal, 2026-12-07): its own section right BELOW Pay reports, not inside it. The full
-// harvester view (every appointment, sits, sit %, status + credit tools); Pay reports keeps the trimmed pay card.
-function HarvesterReportSection() {
+// 📋 REPORT CARDS: one section right BELOW Pay reports (Neal, 2026-12-29: "let's consolidate and just call that section
+// report cards and then have the 3 report cards underneath it"). Harvester's (2026-12-07: every appointment, sits, sit %,
+// status + credit tools), Scout's and Hanger's. Pay reports keeps the pay cards.
+function ReportCards() {
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('harvester_report_open') === '1' } catch { return false } })
   const toggle = () => setOpen((o) => { try { localStorage.setItem('harvester_report_open', o ? '0' : '1') } catch { /* private */ } return !o })
   return (
     <section className="mb-4 rounded-xl border-2 border-lime-700 bg-white">
       <button type="button" onClick={toggle} className="flex w-full items-center justify-between gap-2 rounded-t-lg bg-lime-700 px-4 py-3 text-left text-white">
-        <span className="text-lg font-bold">📋 Harvester's Report Card</span>
-        <span className="text-sm opacity-90">{open ? '▾ Hide' : '▸ Show'}</span>
+        <span className="text-lg font-bold">📋 Report Cards</span>
+        <span className="text-sm opacity-90">{open ? '▾ Hide' : '▸ Harvesters · Scouts · Hangers'}</span>
       </button>
-      {open && <div className="p-3"><HarvesterReportCard /></div>}
-    </section>
-  )
-}
-
-// 🧭 SCOUT'S and 🚪 HANGER'S REPORT CARDS (Neal, 2026-12-29): their own sections right under the harvester's, same setup.
-function ReportSection({ name, title, tone, bar, children }) {
-  const key = `${name}_report_open`
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) === '1' } catch { return false } })
-  const toggle = () => setOpen((o) => { try { localStorage.setItem(key, o ? '0' : '1') } catch { /* private */ } return !o })
-  return (
-    <section className={`mb-4 rounded-xl border-2 bg-white ${tone}`}>
-      <button type="button" onClick={toggle} className={`flex w-full items-center justify-between gap-2 rounded-t-lg px-4 py-3 text-left text-white ${bar}`}>
-        <span className="text-lg font-bold">{title}</span>
-        <span className="text-sm opacity-90">{open ? '▾ Hide' : '▸ Show'}</span>
-      </button>
-      {open && <div className="p-3">{children}</div>}
+      {open && <div className="space-y-3 p-3"><HarvesterReportCard /><ScoutReportCard /><HangerReportCard /></div>}
     </section>
   )
 }
