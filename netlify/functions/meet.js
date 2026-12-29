@@ -98,6 +98,11 @@ const verifyPin = async (pin) => {
   return v.valid ? (v.name || 'Host') : null
 }
 
+// The 9:15 Devotional is public, and DeWayne goes by DeWayne Dunko there (DeWayne asked Neal, 2026-12-27; the page said
+// "Hosted by DeWayne Kohrn"). Only what this room's pages SHOW changes: his record, his link and his host controls don't.
+const SHOWN_AS = { devotional: { 'dewayne kohrn': 'DeWayne Dunko' } }
+const shownHost = (r, n) => SHOWN_AS[r.look]?.[String(n || '').trim().toLowerCase()] || n
+
 // What the page shows at the top: team badge + name for a zone room, the title, the topic.
 const publicRoom = (r) => ({
   slug: r.slug, title: r.title, kind: r.kind, zone: r.zone || null, team: r.zone ? TEAMS[r.zone] || null : null,
@@ -118,7 +123,7 @@ const publicRoom = (r) => ({
   decks: Array.isArray(r.decks) ? r.decks : [],
   // 👤 HOST (Neal, 2026-10-05: "an area where we can say who the host is… the 9:15 devotional,
   // DeWayne is always the host"). Shown on every card, dashboard and the join screen.
-  host_names: Array.isArray(r.host_names) ? r.host_names : [],
+  host_names: (Array.isArray(r.host_names) ? r.host_names : []).map((n) => shownHost(r, n)),
   call: !!r.call, // 📞 Call rooms get the phone 'Click me' link preview
   look: r.look || (r.kind === 'company' ? 'company' : 'team'), banner_url: r.banner_url || null, welcome: r.welcome || '',
   back_label: r.back_label || '', back_url: r.back_url || '',
