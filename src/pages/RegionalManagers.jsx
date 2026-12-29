@@ -54,6 +54,16 @@ const CONFIG_TOOLS = TOOLS.filter((t) => t.field)
 // CCG functions origin (same one the per-manager dashboard uses).
 const LB_ORIGIN = 'https://free-roof-inspections.netlify.app/.netlify/functions/'
 
+// These reports only answer someone signed in here (Nikki asked, Neal 2026-12-29), so each request carries the sign-in
+// that opened this page. It goes in a header, never in the address. If the CCG side isn't updated yet the browser refuses
+// the header, so it asks once more the old way.
+const report = async (path, opts = {}) => {
+  let cred = ''
+  try { cred = sessionStorage.getItem('rm_admin_ok_pin') || '' } catch { /* private mode */ }
+  try { return await fetch(LB_ORIGIN + path, { ...opts, headers: { ...opts.headers, 'X-Signin': cred } }) }
+  catch { return fetch(LB_ORIGIN + path, opts) }
+}
+
 // "Go back" label for review_availability. When the homeowner is open to
 // MULTIPLE days, collapse to the FIRST AVAILABLE upcoming day at that hour (ET) —
 // matches the JN go-back task rule. A single preferred day is left as entered.
@@ -838,7 +848,7 @@ function SalesToInstall() {
     const mm = m || months
     setLoading(true); setErr('')
     try {
-      const res = await fetch(LB_ORIGIN + 'sales-to-install?months=' + mm)
+      const res = await report('sales-to-install?months=' + mm)
       const d = await res.json()
       if (d && d.ok) { setData(d); setOpenProduct(null) } else setErr(d?.error || 'Could not load.')
     } catch { setErr('Network error.') }
@@ -1217,7 +1227,7 @@ function PendingToSales() {
     setLoading(true); setErr('')
     const q = override || ('period=' + period)
     try {
-      const res = await fetch(LB_ORIGIN + 'pending-conversion?' + q)
+      const res = await report('pending-conversion?' + q)
       const d = await res.json()
       if (d && d.ok) { setData(d); setOpenZones(new Set()) }
       else setErr(d?.error || 'Could not load.')
@@ -1406,7 +1416,7 @@ function AllApptConversion() {
   const loadPend30 = async () => {
     try {
       const now = new Date(), start = new Date(now.getTime() - 30 * 864e5)
-      const res = await fetch(LB_ORIGIN + 'all-appt-conversion?start=' + start.toISOString() + '&end=' + now.toISOString())
+      const res = await report('all-appt-conversion?start=' + start.toISOString() + '&end=' + now.toISOString())
       const d = await res.json()
       if (d && d.ok && d.totals) setPend30({ pendAp: d.totals.pendAp || 0, pendPct: d.totals.pendPct || 0 })
     } catch { /* leave null — the badge just won't show */ }
@@ -1421,7 +1431,7 @@ function AllApptConversion() {
     let lastErr = ''
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const res = await fetch(LB_ORIGIN + 'all-appt-conversion?' + q)
+        const res = await report('all-appt-conversion?' + q)
         const d = await res.json()
         if (d && d.ok) { setData(d); setOpenZones(new Set()); setLoading(false); return }
         lastErr = d?.error || 'Could not load.'
@@ -1905,7 +1915,7 @@ function AllNoSits() {
   const load = async () => {
     setLoading(true); setErr('')
     try {
-      const res = await fetch(LB_ORIGIN + 'all-no-sits')
+      const res = await report('all-no-sits')
       const d = await res.json()
       if (d && d.ok) { setData(d); setOpenZones(new Set()); setOpenRep(null) }
       else setErr(d?.error || 'Could not load.')
@@ -1917,7 +1927,7 @@ function AllNoSits() {
     if (action === 'clear-benchmark' && !window.confirm('Clear the benchmark? Progress tracking will reset.')) return
     setBusy(true); setErr('')
     try {
-      const res = await fetch(LB_ORIGIN + 'all-no-sits?action=' + action)
+      const res = await report('all-no-sits?action=' + action)
       const d = await res.json()
       if (!d || !d.ok) { setErr(d?.error || 'Could not update benchmark.'); setBusy(false); return }
     } catch { setErr('Network error.'); setBusy(false); return }
@@ -2502,7 +2512,7 @@ function YearCompare() {
   const load = async (refresh = false) => {
     setBusy(true); setErr('')
     try {
-      const r = await fetch(LB_ORIGIN + 'year-compare' + (refresh ? '?refresh=1' : ''))
+      const r = await report('year-compare' + (refresh ? '?refresh=1' : ''))
       const d = await r.json()
       if (d?.ok) { setData(d.data); if (d.price_increase_date) setPriceDate(d.price_increase_date); if (refresh) setRefreshing(true) } else setErr(d?.error || 'Could not load.')
     } catch { setErr('Network error.') }
@@ -2515,7 +2525,7 @@ function YearCompare() {
     if (!refreshing) return
     const before = data?.at
     const t = setInterval(async () => {
-      try { const d = await (await fetch(LB_ORIGIN + 'year-compare')).json(); if (d?.data?.at && d.data.at !== before) { setData(d.data); setRefreshing(false) } } catch { /* keep trying */ }
+      try { const d = await (await report('year-compare')).json(); if (d?.data?.at && d.data.at !== before) { setData(d.data); setRefreshing(false) } } catch { /* keep trying */ }
     }, 30000)
     return () => clearInterval(t)
   }, [refreshing]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2579,7 +2589,7 @@ function YearCompare() {
   const savePriceDate = async () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(priceEdit || '')) return
     try {
-      const r = await fetch(LB_ORIGIN + 'year-compare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ price_increase_date: priceEdit }) })
+      const r = await report('year-compare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ price_increase_date: priceEdit }) })
       const d = await r.json()
       if (d?.ok) { setPriceDate(d.price_increase_date); setPriceEdit(null) } else setErr(d?.error || 'Could not save the date.')
     } catch { setErr('Network error.') }
