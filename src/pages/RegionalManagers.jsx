@@ -6,6 +6,7 @@ import ManagerPayReport from '../components/ManagerPayReport.jsx'
 import InspectionPayReport from '../components/InspectionPayReport.jsx'
 import WilliamPayCard from '../components/WilliamPayCard.jsx'
 import HarvesterPayCard, { HarvesterReportCard } from '../components/HarvesterPayCard.jsx'
+import HangerPayCard, { HangerReportCard, ScoutReportCard } from '../components/FieldReportCards.jsx'
 import RepNoShowChargesCard from '../components/RepNoShowChargesCard.jsx'
 import BtrCommissionReport from '../components/BtrCommissionReport.jsx'
 import PresentationActivity from '../components/PresentationActivity.jsx'
@@ -171,6 +172,8 @@ export default function RegionalManagers() {
       <PayReports />
       <GoogleActivity />{/* 🔎 Google Ads booking page tracker (Neal, 2026-12-21) */}
       <HarvesterReportSection />
+      <ReportSection name="scout" title="🧭 Scout's Report Card" tone="border-sky-700" bar="bg-sky-700"><ScoutReportCard /></ReportSection>
+      <ReportSection name="hanger" title="🚪 Hanger's Report Card" tone="border-orange-700" bar="bg-orange-700"><HangerReportCard /></ReportSection>
       <YearCompare />
       <InspSigningsAverage />
       <PresentationActivity />
@@ -2817,6 +2820,22 @@ function HarvesterReportSection() {
   )
 }
 
+// 🧭 SCOUT'S and 🚪 HANGER'S REPORT CARDS (Neal, 2026-12-29): their own sections right under the harvester's, same setup.
+function ReportSection({ name, title, tone, bar, children }) {
+  const key = `${name}_report_open`
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) === '1' } catch { return false } })
+  const toggle = () => setOpen((o) => { try { localStorage.setItem(key, o ? '0' : '1') } catch { /* private */ } return !o })
+  return (
+    <section className={`mb-4 rounded-xl border-2 bg-white ${tone}`}>
+      <button type="button" onClick={toggle} className={`flex w-full items-center justify-between gap-2 rounded-t-lg px-4 py-3 text-left text-white ${bar}`}>
+        <span className="text-lg font-bold">{title}</span>
+        <span className="text-sm opacity-90">{open ? '▾ Hide' : '▸ Show'}</span>
+      </button>
+      {open && <div className="p-3">{children}</div>}
+    </section>
+  )
+}
+
 // PAY REPORTS (Neal, 2026-09-28): every pay report in one place, behind one header,
 // so there is only one place to go. Closed by default; remembers if you leave it open.
 function PayReports() {
@@ -2826,7 +2845,7 @@ function PayReports() {
     <section className="mb-4 rounded-xl border-2 border-emerald-700 bg-white">
       <button type="button" onClick={toggle} className="flex w-full items-center justify-between gap-2 rounded-t-lg bg-emerald-700 px-4 py-3 text-left text-white">
         <span className="text-lg font-bold">💰 Pay reports</span>
-        <span className="text-sm opacity-90">{open ? '▾ Hide' : '▸ Neal · Managers · Inspection · William · Harvesters · Rep no-shows · BTR'}</span>
+        <span className="text-sm opacity-90">{open ? '▾ Hide' : '▸ Neal · Managers · Inspection · William · Harvesters · Hangers · Rep no-shows · BTR'}</span>
       </button>
       {open && (
         <div className="space-y-4 p-3">
@@ -2835,6 +2854,7 @@ function PayReports() {
           <InspectionPayReport />
           <WilliamPayCard />
           <HarvesterPayCard />
+          <HangerPayCard />
           <RepNoShowChargesCard />
           <BtrCommissionReport />
         </div>
