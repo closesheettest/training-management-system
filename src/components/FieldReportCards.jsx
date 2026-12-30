@@ -131,9 +131,12 @@ function useHanger() {
 const wait = (got) => got.busy ? <div className="text-slate-500">Loading…</div> : got.err ? <div className="text-red-700">{got.err}</div> : null
 const hangerRight = (p) => { const [now, last] = p.weeks || []; return (
   <>
-    {last?.placed > 0 && <span>Paid {payday(last.week_start)}: <b>{num(last.paid)}</b> hung · <b>{money(last.pay)}</b></span>}
-    {now && <span>Paid {payday(now.week_start)} (so far): <b>{num(now.paid)}</b> hung · <b>{money(now.pay)}</b></span>}
+    {last?.placed > 0 && <span>Paid {payday(last.week_start)}: <b>{num(last.placed)}</b> hung · <b>{money(last.pay)}</b></span>}
+    {now && <span>Paid {payday(now.week_start)} (so far): <b>{num(now.placed)}</b> hung{now.waiting > 0 && ` (${num(now.waiting)} waiting on a check)`} · <b>{money(now.pay)}</b>{lastOne(now)}</span>}
   </>) }
+// ALL of them, and when the last one went up (Neal, 2026-12-30: "I still need an answer on why they're not showing up"). It said "13 hung"
+// for the 15 Mark had hung, because it only counted the paid ones, and nothing said the last one was at 1:27.
+const lastOne = (w) => { const d = (w.days || [])[(w.days || []).length - 1]; return d ? <> · last one <b>{d.day === new Date().toLocaleDateString('en-CA', { timeZone: TZ }) ? '' : `${day(d.day)}, `}{clock(d.last)}</b></> : null }
 const hangerName = (p) => <>{p.name}{!p.active && <span className="font-normal text-slate-500"> (stopped)</span>}</>
 
 // The houses of one day, opened by tapping the day.
@@ -164,12 +167,14 @@ function useHouses(person) {
 function Houses({ got, onlyPaid }) {
   const [pic, setPic] = useState(null)   // the stop whose photo is open
   if (!got.list) return wait(got)
-  const list = onlyPaid ? got.list.filter((h) => h.paid) : got.list
+  // Newest on top (Neal, 2026-12-30): the day's first house was on top and the newest was out of sight at the bottom of the box, so an
+  // 11:45 AM on the first line read as the last one hung.
+  const list = (onlyPaid ? got.list.filter((h) => h.paid) : got.list).slice().reverse()
   if (!list.length) return <div className="text-slate-500">None.</div>
   return (
     <div className="max-h-96 overflow-auto rounded border border-slate-200 bg-white">
       <table className="w-full text-xs">
-        <thead><tr className="text-left text-slate-500"><th className="px-2 py-1">Time</th><th className="pr-2">House</th><th className="pr-2">Phone was</th><th className="pr-2">Photo</th><th className="px-2 text-right">Pay</th></tr></thead>
+        <thead><tr className="text-left text-slate-500"><th className="px-2 py-1">Time (newest first)</th><th className="pr-2">House</th><th className="pr-2">Phone was</th><th className="pr-2">Photo</th><th className="px-2 text-right">Pay</th></tr></thead>
         <tbody>{list.map((h, i) => (
           <tr key={i} className="border-t border-slate-100">
             <td className="whitespace-nowrap px-2 py-1">{clock(h.at)}</td>
