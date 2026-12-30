@@ -5,6 +5,7 @@
 // books the results appointment that a Sales Rep runs. Numbers: CCG harvester-pay?report=… (_field-reports.js).
 import { createContext, Fragment, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import HangerRoute from './HangerRoute.jsx'
 
 const CCG = 'https://free-roof-inspections.netlify.app/.netlify/functions/harvester-pay'
 // Only answers somebody signed in to this page, so the sign-in goes along in a header (never in the address).
@@ -223,6 +224,18 @@ function Photo({ stops, at, go }) {
     </div>, document.body)
 }
 
+// 🗺 One day on the map, opened with the Route button next to it (Neal, 2026-12-30: "a way to be able to look at their routes"). It asks
+// again whenever the card does, so today's keeps up while it's open.
+function RouteMap({ person, name, d, close }) {
+  const [got, setGot] = useState({}), [pic, setPic] = useState(null), at = useContext(Fresh)
+  useEffect(() => {
+    let on = true
+    ask({ report: 'hangers', person, day: d, left: 1 }).then((r) => on && setGot({ houses: r.houses, left: r.left }), (x) => on && setGot((g) => (g.houses ? g : { err: x.message })))
+    return () => { on = false }
+  }, [person, d, at])
+  return <><HangerRoute title={`${name} · ${day(d)}`} got={got} close={close} onPhoto={setPic} photoOpen={!!pic} clock={clock} />{pic && <Photo stops={got.houses.filter((h) => h.pic)} at={pic} go={setPic} />}</>
+}
+
 // 🚪 HANGER'S PAY: the date paid, the total, and what's being paid for. Same setup as 🌾 Harvester's Pay.
 export default function HangerPayCard() {
   return (
@@ -304,7 +317,7 @@ function HangerCard({ data }) {
                 </table>
                 <div className="mt-1 text-[11px] text-slate-500">Tap a week to see its days below. The goal is {num(p.goal)} a day.</div>
               </div>
-              <HangerDays key={h.w.week_start} person={p.id} w={h.w} />
+              <HangerDays key={h.w.week_start} person={p.id} name={p.name} w={h.w} />
             </>
           )}
         </Person>
@@ -312,8 +325,9 @@ function HangerCard({ data }) {
     </>
   )
 }
-function HangerDays({ person, w }) {
+function HangerDays({ person, name, w }) {
   const o = useHouses(person)
+  const [route, setRoute] = useState('')   // the day whose map is open
   return (
     <div className="space-y-2">
       <div className="font-semibold text-slate-700">Week of {short(w.week_start)}–{short(w.week_end)}{w.in_progress ? ' (so far)' : ''}</div>
@@ -323,19 +337,20 @@ function HangerDays({ person, w }) {
       {!w.days.length ? <div className="text-slate-500">Nothing hung this week.</div> : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Day (tap for the houses)</th><th className="pr-2">Hung</th><th className="pr-2">First door</th><th className="pr-2">Last door</th><th className="pr-2">Hours</th><th className="pr-2">Doors an hour</th><th className="pr-2">Phone to the house</th><th className="pr-2">Waiting on a check</th><th className="text-right">Pay</th></tr></thead>
+            <thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Day (tap for the houses)</th><th className="pr-2">Map</th><th className="pr-2">Hung</th><th className="pr-2">First door</th><th className="pr-2">Last door</th><th className="pr-2">Hours</th><th className="pr-2">Doors an hour</th><th className="pr-2">Phone to the house</th><th className="pr-2">Waiting on a check</th><th className="text-right">Pay</th></tr></thead>
             <tbody>{w.days.map((d) => (
               <Fragment key={d.day}>
                 <tr onClick={() => o.tap(d.day)} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50">
-                  <td className="whitespace-nowrap py-1 pr-2">{o.isOpen(d.day) ? '▾' : '▸'} {day(d.day)}</td><td className="pr-2">{num(d.placed)}</td><td className="whitespace-nowrap pr-2">{clock(d.first)}</td><td className="whitespace-nowrap pr-2">{clock(d.last)}</td>
+                  <td className="whitespace-nowrap py-1 pr-2">{o.isOpen(d.day) ? '▾' : '▸'} {day(d.day)}</td><td className="whitespace-nowrap py-1 pr-2"><button type="button" onClick={(e) => { e.stopPropagation(); setRoute(d.day) }} className="rounded border border-slate-300 bg-white px-2 py-1 font-bold text-brand-navy hover:bg-slate-50">🗺 Route</button></td><td className="pr-2">{num(d.placed)}</td><td className="whitespace-nowrap pr-2">{clock(d.first)}</td><td className="whitespace-nowrap pr-2">{clock(d.last)}</td>
                   <td className="pr-2">{d.hours}</td><td className="pr-2">{d.per_hour ?? '—'}</td><td className="whitespace-nowrap pr-2">{feet(d.ft)}</td><td className="pr-2">{num(d.waiting)}</td><td className="text-right">{money(d.pay)}</td>
                 </tr>
-                {o.isOpen(d.day) && <tr><td colSpan={9} className="pb-2"><Houses got={o.got(d.day)} /></td></tr>}
+                {o.isOpen(d.day) && <tr><td colSpan={10} className="pb-2"><Houses got={o.got(d.day)} /></td></tr>}
               </Fragment>))}</tbody>
           </table>
-          <div className="mt-1 text-[11px] text-slate-500">Phone to the house is the middle one of the day: half of their doors were closer than that, half were farther. Tap a day to see it house by house.</div>
+          <div className="mt-1 text-[11px] text-slate-500">Phone to the house is the middle one of the day: half of their doors were closer than that, half were farther. Tap a day to see it house by house, or Route to see it on a map.</div>
         </div>
       )}
+      {route && <RouteMap person={person} name={name} d={route} close={() => setRoute('')} />}
     </div>
   )
 }
