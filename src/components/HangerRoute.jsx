@@ -1,7 +1,8 @@
 // 🗺 ONE HANGER'S DAY ON A MAP (Neal, 2026-12-30: "That kind of makes me want to look at a way to be able to look at their routes").
 // Opened with the Route button next to a day on the Hanger's Report Card. Every house in the order it was hung, numbered, with a line
 // from one to the next, how long the long gaps were, and for today the homes still on their list. It's for seeing how a day went and
-// helping with it. A gap is just the time between two slips: driving, lunch or a phone call all look the same, and it says so.
+// helping with it. What's left has the same numbers as their phone, and the road between them (Neal, 12/30: "It's numbering the ones he
+// did go to, but what about the ones he hasn't yet?"); their phone sends that when it plans the route. A gap is just the time between two slips: driving, lunch or a phone call all look the same, and it says so.
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MapContainer, TileLayer, Marker, Popup, Tooltip, Polyline, CircleMarker, useMap, useMapEvents } from 'react-leaflet'
@@ -21,6 +22,13 @@ function icon(n, kind, big) {
   }
   return icons.get(k)
 }
+// Still to do: white with a blue number, so it can't be mistaken for one that's hung.
+function todoIcon(n) {
+  const k = `todo ${n}`
+  if (!icons.has(k)) icons.set(k, L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12],
+    html: `<div data-todo="${n}" style="width:24px;height:24px;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid #0369a1;box-shadow:0 1px 3px rgba(0,0,0,.4);color:#0369a1;font:800 ${n > 99 ? 9 : 11}px/20px system-ui,sans-serif;text-align:center">${n}</div>` }))
+  return icons.get(k)
+}
 const label = (m) => L.divIcon({ className: '', iconSize: [0, 0], html: `<div style="transform:translate(-50%,-50%);display:inline-block;white-space:nowrap;background:#c2410c;color:#fff;font:800 11px system-ui,sans-serif;padding:2px 7px;border-radius:9px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)">${span(m)}</div>` })
 
 // Moves the map: to the whole day when it opens, then only when a gap or "Whole day" is tapped, never because the numbers refreshed.
@@ -33,7 +41,10 @@ function Zoom({ set }) { const map = useMapEvents({ zoomend: () => set(map.getZo
 
 export default function HangerRoute({ title, got, close, onPhoto, photoOpen, clock }) {
   const [zoom, setZoom] = useState(15), [showLeft, setShowLeft] = useState(true), [to, setTo] = useState(null)
-  const all = got.houses, left = got.left
+  const all = got.houses, left = got.left, road = got.road || [], inOrder = (left || []).filter((h) => h.n)
+  // Every number up close; farther out they'd sit on top of each other, so only some of them, and always the first and the last.
+  const every = zoom >= 16 ? 1 : zoom >= 15 ? 5 : zoom >= 14 ? 20 : 100
+  const numbered = (h) => h.n && (h.n % every === 0 || h === inOrder[0] || h === inOrder[inOrder.length - 1])
   const { stops, gaps, lost } = useMemo(() => {
     const nth = (all || []).map((h, i) => ({ ...h, n: i + 1, after: i ? Math.round((Date.parse(h.at) - Date.parse(all[i - 1].at)) / 60000) : null }))
     const on = nth.filter((h) => h.lat != null && h.lng != null)
@@ -66,7 +77,10 @@ export default function HangerRoute({ title, got, close, onPhoto, photoOpen, clo
             <MapContainer center={day()[0]} zoom={15} style={{ height: '100%', width: '100%' }}>
               <TileLayer attribution='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
               <Move to={to} /><Zoom set={setZoom} />
-              {showLeft && (left || []).map((h, i) => <CircleMarker key={`l${i}`} center={at(h)} radius={5} pathOptions={{ color: '#fff', weight: 1, fillColor: '#64748b', fillOpacity: 0.85 }}><Tooltip>{h.address} · still to do</Tooltip></CircleMarker>)}
+              {showLeft && road.map((g, i) => <Polyline key={`r${i} ${g.length}`} positions={g} pathOptions={{ color: '#38bdf8', weight: 4, opacity: 0.7 }} className="road-left" interactive={false} />)}
+              {showLeft && (left || []).map((h) => { const tip = <Tooltip>{h.n ? `#${h.n} on their phone · ` : ''}{h.address} · still to do</Tooltip>, k = `l${h.lat},${h.lng},${h.address}`
+                return numbered(h) ? <Marker key={`${k} ${h.n}`} position={at(h)} icon={todoIcon(h.n)} zIndexOffset={h === inOrder[0] ? 900 : 0}>{tip}</Marker>
+                  : <CircleMarker key={k} center={at(h)} radius={5} pathOptions={{ color: '#fff', weight: 1, fillColor: h.n ? '#0369a1' : '#64748b', fillOpacity: 0.85 }}>{tip}</CircleMarker> })}
               {stops.slice(1).map((h, i) => { const long = h.after >= LONG; return <Polyline key={`p${h.id}`} positions={[at(stops[i]), at(h)]} pathOptions={long ? { color: '#c2410c', weight: 3, dashArray: '6 8' } : { color: '#2563eb', weight: 3, opacity: 0.75 }} interactive={false} /> })}
               {stops.map((h) => (
                 <Marker key={h.id} position={at(h)} icon={icon(h.n, h === last ? 'last' : h === stops[0] ? 'first' : 'mid', big(h))} zIndexOffset={h === last || h === stops[0] ? 1500 : big(h) ? 1000 : 0}>
@@ -83,7 +97,8 @@ export default function HangerRoute({ title, got, close, onPhoto, photoOpen, clo
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
               {[['first', 'First'], ['mid', 'In order'], ['last', 'Latest']].map(([k, t]) => <span key={k} className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full" style={{ background: COLOR[k] }} />{t}</span>)}
             </div>
-            {left?.length > 0 && <label className="flex items-center gap-2"><input type="checkbox" checked={showLeft} onChange={(e) => setShowLeft(e.target.checked)} /><span className="inline-block h-2.5 w-2.5 rounded-full bg-slate-500" />Show the {left.length} still on the list</label>}
+            {left?.length > 0 && <label className="flex items-center gap-2"><input type="checkbox" checked={showLeft} onChange={(e) => setShowLeft(e.target.checked)} /><span className={`inline-block h-3.5 w-3.5 rounded-full border-2 ${inOrder.length ? 'border-sky-700 bg-white' : 'border-white bg-slate-500'}`} />Show the {left.length} still on the list</label>}
+            {left?.length > 0 && <div className="text-xs text-slate-600">{inOrder.length ? 'A white number is a home still to do, with the same number as on their phone. The light blue line is the road they\'ll take. Zoom in to see every number.' : 'Their phone hasn\'t sent the order yet, so these have no numbers. It sends it the next time Zilla Field is opened.'}</div>}
             {left === null && <div className="text-xs text-amber-700">Couldn't load the homes still on the list. It tries again in a minute.</div>}
             <div>
               <div className="font-bold">{gaps.length ? `${gaps.length} ${gaps.length === 1 ? 'gap' : 'gaps'} of ${LONG} minutes or more` : `No gaps of ${LONG} minutes or more`}</div>
@@ -95,7 +110,7 @@ export default function HangerRoute({ title, got, close, onPhoto, photoOpen, clo
                 </button>))}</div>
             </div>
             {lost > 0 && <div className="text-xs text-amber-700">{lost} {lost === 1 ? "isn't" : "aren't"} on the map: no location was saved.</div>}
-            <div className="text-xs text-slate-500">Tap a number for its time and photo. The lines go straight from house to house, not along the roads.</div>
+            <div className="text-xs text-slate-500">Tap a number for its time and photo. The dark blue lines go straight from house to house, not along the roads.</div>
           </div>
         </div>)}
     </div>, document.body)

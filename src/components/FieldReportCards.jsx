@@ -230,7 +230,7 @@ function RouteMap({ person, name, d, close }) {
   const [got, setGot] = useState({}), [pic, setPic] = useState(null), at = useContext(Fresh)
   useEffect(() => {
     let on = true
-    ask({ report: 'hangers', person, day: d, left: 1 }).then((r) => on && setGot({ houses: r.houses, left: r.left }), (x) => on && setGot((g) => (g.houses ? g : { err: x.message })))
+    ask({ report: 'hangers', person, day: d, left: 1 }).then((r) => on && setGot({ houses: r.houses, left: r.left, road: r.road }), (x) => on && setGot((g) => (g.houses ? g : { err: x.message })))
     return () => { on = false }
   }, [person, d, at])
   return <><HangerRoute title={`${name} · ${day(d)}`} got={got} close={close} onPhoto={setPic} photoOpen={!!pic} clock={clock} />{pic && <Photo stops={got.houses.filter((h) => h.pic)} at={pic} go={setPic} />}</>
