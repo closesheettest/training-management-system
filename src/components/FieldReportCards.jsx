@@ -3,7 +3,7 @@
 // card. Then you need Scout's report, hangers report card."). Same look as HarvesterPayCard.jsx: Load report, tap a name,
 // pick the date paid. A Hanger hangs notices ($0.40 each) on inspection-needed homes; a Scout signs free inspections and
 // books the results appointment that a Sales Rep runs. Numbers: CCG harvester-pay?report=… (_field-reports.js).
-import { Fragment, useEffect, useState } from 'react'
+import { createContext, Fragment, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const CCG = 'https://free-roof-inspections.netlify.app/.netlify/functions/harvester-pay'
@@ -31,16 +31,39 @@ const feet = (n) => (n == null ? '—' : `${num(n)} ft`)
 const many = (n, w) => `${num(n)} ${w}${Number(n) === 1 ? '' : 's'}`
 
 // The shared card: a title with "Load report" on the right, then whatever the report shows.
-function Card({ title, note, params, children }) {
+// live = the Hanger cards ask again every minute while they're open (Neal, 2026-12-30: Mark had hung 5 more and the open card still
+// said 6, so it looked broken). Fresh tells the parts below, one Hanger's weeks and one day's houses, to ask again too.
+const Fresh = createContext(0)
+const EVERY = 60000
+function Card({ title, note, params, live, children }) {
   const [data, setData] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [shown, setShown] = useState(true)
+  const [at, setAt] = useState(0)          // when these numbers came in
+  const [again, setAgain] = useState('')   // '' | 'busy' | 'failed': asking again with the numbers still on screen
+  const asking = useRef(false)
   async function load() {
     setBusy(true); setErr('')
-    try { setData(await ask(params)) } catch (x) { setErr(x.message) }
+    try { setData(await ask(params)); setAt(Date.now()); setAgain('') } catch (x) { setErr(x.message) }
     setBusy(false)
   }
+  async function refresh() {
+    if (asking.current) return
+    asking.current = true; setAgain('busy')
+    try { setData(await ask(params)); setAt(Date.now()); setAgain('') } catch { setAgain('failed') }
+    asking.current = false
+  }
+  const latest = useRef(refresh); latest.current = refresh
+  const on = !!(live && data && shown)
+  useEffect(() => {
+    if (!on) return undefined
+    const look = () => { if (!document.hidden && Date.now() - at >= EVERY) latest.current() }
+    look()                                 // opened again, or back on this tab, after a while
+    const t = setInterval(look, 10000)
+    document.addEventListener('visibilitychange', look)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', look) }
+  }, [on, at])
   const toggle = () => { if (!data) { setShown(true); if (!busy) load() } else setShown((v) => !v) }
   return (
     <div className="rounded-lg border border-slate-200">
@@ -51,7 +74,14 @@ function Card({ title, note, params, children }) {
           : <span className="shrink-0 rounded-md bg-brand-navy px-3 py-1.5 text-sm font-bold text-white">{busy ? 'Loading…' : 'Load report'}</span>}
       </button>
       {err && <div className="px-3 py-2 text-sm text-red-700">{err}</div>}
-      {data && shown && <div className="space-y-3 p-3 text-sm">{children(data)}</div>}
+      {data && shown && (
+        <div className="space-y-3 p-3 text-sm">
+          <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
+            <span className={again === 'failed' ? 'text-amber-700' : ''}>{again === 'failed' ? `Couldn't refresh. These are from ${clock(at)}` : `Updated ${clock(at)}`}</span>
+            <button type="button" onClick={refresh} disabled={again === 'busy'} className="rounded border border-slate-300 bg-white px-2 py-1 font-bold text-brand-navy hover:bg-slate-50 disabled:opacity-50">{again === 'busy' ? 'Refreshing…' : 'Refresh'}</button>
+          </div>
+          <Fresh.Provider value={at}>{children(data)}</Fresh.Provider>
+        </div>)}
     </div>
   )
 }
@@ -83,6 +113,16 @@ function useHanger() {
     try { const d = await ask({ report: 'hangers', person: p.id }); setWeeks((m) => ({ ...m, [p.id]: { list: d.weeks } })) }
     catch (x) { setWeeks((m) => ({ ...m, [p.id]: { err: x.message } })) }
   }
+  // The card got new numbers: this Hanger's weeks again, on top of the ones showing. The others are read fresh when tapped.
+  const at = useContext(Fresh), first = useRef(at)
+  useEffect(() => {
+    if (at === first.current) return undefined
+    first.current = at
+    let mine = true
+    setWeeks((m) => (m[who]?.list ? { [who]: m[who] } : {}))
+    if (who) ask({ report: 'hangers', person: who }).then((d) => mine && setWeeks((m) => ({ ...m, [who]: { list: d.weeks } })), (x) => mine && setWeeks((m) => (m[who]?.list ? m : { ...m, [who]: { err: x.message } })))
+    return () => { mine = false }
+  }, [at, who])
   const got = weeks[who] || {}
   // Opens on the last finished week, the one being paid next; a brand-new Hanger only has this week.
   const w = (got.list || []).find((x) => x.week_start === wk) || (got.list || []).find((x) => !x.in_progress) || got.list?.[0]
@@ -109,6 +149,16 @@ function useHouses(person) {
     try { const r = await ask({ report: 'hangers', person, day: d }); setHouses((m) => ({ ...m, [k]: { list: r.houses } })) }
     catch (x) { setHouses((m) => ({ ...m, [k]: { err: x.message } })) }
   }
+  const at = useContext(Fresh), first = useRef(at)
+  useEffect(() => {
+    if (at === first.current) return undefined
+    first.current = at
+    let mine = true
+    const k = openDay, d = k.split('|').pop()
+    setHouses((m) => (m[k]?.list ? { [k]: m[k] } : {}))
+    if (k) ask({ report: 'hangers', person, day: d }).then((r) => mine && setHouses((m) => ({ ...m, [k]: { list: r.houses } })), (x) => mine && setHouses((m) => (m[k]?.list ? m : { ...m, [k]: { err: x.message } })))
+    return () => { mine = false }
+  }, [at, person, openDay])
   return { isOpen: (d) => openDay === `${person}|${d}`, got: (d) => houses[`${person}|${d}`] || {}, tap }
 }
 function Houses({ got, onlyPaid }) {
@@ -171,7 +221,7 @@ function Photo({ stops, at, go }) {
 // 🚪 HANGER'S PAY: the date paid, the total, and what's being paid for. Same setup as 🌾 Harvester's Pay.
 export default function HangerPayCard() {
   return (
-    <Card title="🚪 Hanger's Pay" params={{ report: 'hangers' }}>{(data) => <HangerPay data={data} />}</Card>
+    <Card title="🚪 Hanger's Pay" params={{ report: 'hangers' }} live>{(data) => <HangerPay data={data} />}</Card>
   )
 }
 function HangerPay({ data }) {
@@ -222,7 +272,7 @@ function PayWeek({ person, w, weeks, pick }) {
 // 🚪 HANGER'S REPORT CARD: how they're doing. Every week at once, then the picked week day by day.
 export function HangerReportCard() {
   return (
-    <Card title="🚪 Hanger's Report Card" note="every day out, doors an hour, goal" params={{ report: 'hangers' }}>{(data) => <HangerCard data={data} />}</Card>
+    <Card title="🚪 Hanger's Report Card" note="every day out, doors an hour, goal" params={{ report: 'hangers' }} live>{(data) => <HangerCard data={data} />}</Card>
   )
 }
 function HangerCard({ data }) {
