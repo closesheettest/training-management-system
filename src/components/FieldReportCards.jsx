@@ -24,6 +24,9 @@ const clock = (iso) => new Date(iso).toLocaleTimeString('en-US', { timeZone: TZ,
 const when = (iso) => new Date(iso).toLocaleString('en-US', { timeZone: TZ, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 const num = (n) => Number(n || 0).toLocaleString('en-US')
+// How far the phone was from the house when they tapped Placed (Neal, 2026-12-30: "when I'm in the report card, it's not showing how
+// many feet away"). Slips with no GPS have none.
+const feet = (n) => (n == null ? '—' : `${num(n)} ft`)
 const many = (n, w) => `${num(n)} ${w}${Number(n) === 1 ? '' : 's'}`
 
 // The shared card: a title with "Load report" on the right, then whatever the report shows.
@@ -114,11 +117,12 @@ function Houses({ got, onlyPaid }) {
   return (
     <div className="max-h-96 overflow-auto rounded border border-slate-200 bg-white">
       <table className="w-full text-xs">
-        <thead><tr className="text-left text-slate-500"><th className="px-2 py-1">Time</th><th className="pr-2">House</th><th className="px-2 text-right">Pay</th></tr></thead>
+        <thead><tr className="text-left text-slate-500"><th className="px-2 py-1">Time</th><th className="pr-2">House</th><th className="pr-2">Phone was</th><th className="px-2 text-right">Pay</th></tr></thead>
         <tbody>{list.map((h, i) => (
           <tr key={i} className="border-t border-slate-100">
             <td className="whitespace-nowrap px-2 py-1">{clock(h.at)}</td>
             <td className="pr-2">{h.address}{h.city && <span className="text-slate-400">, {h.city}</span>}</td>
+            <td className="whitespace-nowrap pr-2">{h.ft == null ? 'no GPS' : `${num(h.ft)} ft away`}</td>
             <td className="px-2 text-right">{h.paid ? money(h.pay) : <span className="text-amber-700">{h.waiting ? 'Waiting on a check' : 'Not paid'}{h.why ? `: ${h.why}` : ''}</span>}</td>
           </tr>))}</tbody>
       </table>
@@ -226,16 +230,17 @@ function HangerDays({ person, w }) {
       {!w.days.length ? <div className="text-slate-500">Nothing hung this week.</div> : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Day (tap for the houses)</th><th className="pr-2">Hung</th><th className="pr-2">First door</th><th className="pr-2">Last door</th><th className="pr-2">Hours</th><th className="pr-2">Doors an hour</th><th className="pr-2">Waiting on a check</th><th className="text-right">Pay</th></tr></thead>
+            <thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Day (tap for the houses)</th><th className="pr-2">Hung</th><th className="pr-2">First door</th><th className="pr-2">Last door</th><th className="pr-2">Hours</th><th className="pr-2">Doors an hour</th><th className="pr-2">Phone to the house</th><th className="pr-2">Waiting on a check</th><th className="text-right">Pay</th></tr></thead>
             <tbody>{w.days.map((d) => (
               <Fragment key={d.day}>
                 <tr onClick={() => o.tap(d.day)} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50">
                   <td className="whitespace-nowrap py-1 pr-2">{o.isOpen(d.day) ? '▾' : '▸'} {day(d.day)}</td><td className="pr-2">{num(d.placed)}</td><td className="whitespace-nowrap pr-2">{clock(d.first)}</td><td className="whitespace-nowrap pr-2">{clock(d.last)}</td>
-                  <td className="pr-2">{d.hours}</td><td className="pr-2">{d.per_hour ?? '—'}</td><td className="pr-2">{num(d.waiting)}</td><td className="text-right">{money(d.pay)}</td>
+                  <td className="pr-2">{d.hours}</td><td className="pr-2">{d.per_hour ?? '—'}</td><td className="whitespace-nowrap pr-2">{feet(d.ft)}</td><td className="pr-2">{num(d.waiting)}</td><td className="text-right">{money(d.pay)}</td>
                 </tr>
-                {o.isOpen(d.day) && <tr><td colSpan={8} className="pb-2"><Houses got={o.got(d.day)} /></td></tr>}
+                {o.isOpen(d.day) && <tr><td colSpan={9} className="pb-2"><Houses got={o.got(d.day)} /></td></tr>}
               </Fragment>))}</tbody>
           </table>
+          <div className="mt-1 text-[11px] text-slate-500">Phone to the house is the middle one of the day: half of their doors were closer than that, half were farther. Tap a day to see it house by house.</div>
         </div>
       )}
     </div>
