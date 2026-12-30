@@ -3,7 +3,8 @@
 // card. Then you need Scout's report, hangers report card."). Same look as HarvesterPayCard.jsx: Load report, tap a name,
 // pick the date paid. A Hanger hangs notices ($0.40 each) on inspection-needed homes; a Scout signs free inspections and
 // books the results appointment that a Sales Rep runs. Numbers: CCG harvester-pay?report=… (_field-reports.js).
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 const CCG = 'https://free-roof-inspections.netlify.app/.netlify/functions/harvester-pay'
 // Only answers somebody signed in to this page, so the sign-in goes along in a header (never in the address).
@@ -111,23 +112,60 @@ function useHouses(person) {
   return { isOpen: (d) => openDay === `${person}|${d}`, got: (d) => houses[`${person}|${d}`] || {}, tap }
 }
 function Houses({ got, onlyPaid }) {
+  const [pic, setPic] = useState(null)   // the stop whose photo is open
   if (!got.list) return wait(got)
   const list = onlyPaid ? got.list.filter((h) => h.paid) : got.list
   if (!list.length) return <div className="text-slate-500">None.</div>
   return (
     <div className="max-h-96 overflow-auto rounded border border-slate-200 bg-white">
       <table className="w-full text-xs">
-        <thead><tr className="text-left text-slate-500"><th className="px-2 py-1">Time</th><th className="pr-2">House</th><th className="pr-2">Phone was</th><th className="px-2 text-right">Pay</th></tr></thead>
+        <thead><tr className="text-left text-slate-500"><th className="px-2 py-1">Time</th><th className="pr-2">House</th><th className="pr-2">Phone was</th><th className="pr-2">Photo</th><th className="px-2 text-right">Pay</th></tr></thead>
         <tbody>{list.map((h, i) => (
           <tr key={i} className="border-t border-slate-100">
             <td className="whitespace-nowrap px-2 py-1">{clock(h.at)}</td>
             <td className="pr-2">{h.address}{h.city && <span className="text-slate-400">, {h.city}</span>}</td>
             <td className="whitespace-nowrap pr-2">{h.ft == null ? 'no GPS' : `${num(h.ft)} ft away`}</td>
+            <td className="whitespace-nowrap py-1 pr-2">{h.pic ? <button type="button" onClick={() => setPic(h)} className="rounded border border-slate-300 bg-white px-2 py-1 font-bold text-brand-navy hover:bg-slate-50">📷 Photo</button> : <span className="text-slate-400">None</span>}</td>
             <td className="px-2 text-right">{h.paid ? money(h.pay) : <span className="text-amber-700">{h.waiting ? 'Waiting on a check' : 'Not paid'}{h.why ? `: ${h.why}` : ''}</span>}</td>
           </tr>))}</tbody>
       </table>
+      {pic && <Photo stops={list.filter((h) => h.pic)} at={pic} go={setPic} />}
     </div>
   )
+}
+// The picture of the notice on the door (Neal, 2026-12-30: "where it lists all of the stops, that's where I wanted to be able to look at
+// the photo"). Back and Next walk the day, so a manager doesn't open 300 one at a time. Pictures started 12/30 at 9 AM.
+const links = new Map()   // stop id → its link; one works for 10 minutes
+async function photoLink(id) {
+  const had = links.get(id)
+  if (had && Date.now() - had.at < 8 * 60000) return had.url
+  const { url } = await ask({ report: 'hangers', photo: id })
+  if (url) links.set(id, { url, at: Date.now() })
+  return url
+}
+function Photo({ stops, at, go }) {
+  const [got, setGot] = useState({})   // { id, url } | { id, err }
+  const i = stops.findIndex((h) => h.id === at.id), prev = stops[i - 1], next = stops[i + 1]
+  useEffect(() => {
+    let on = true
+    photoLink(at.id).then((url) => on && setGot(url ? { id: at.id, url } : { id: at.id, err: "There's no photo for this one." }), (x) => on && setGot({ id: at.id, err: x.message }))
+    if (next) photoLink(next.id).then((url) => { if (url) new Image().src = url }, () => {})   // so Next is quick
+    return () => { on = false }
+  }, [at.id, next?.id])
+  useEffect(() => {
+    const key = (e) => { if (e.key === 'Escape') go(null); if (e.key === 'ArrowLeft' && prev) go(prev); if (e.key === 'ArrowRight' && next) go(next) }
+    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key)
+  })
+  const now = got.id === at.id ? got : {}
+  const step = 'rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-800 disabled:opacity-40'
+  return createPortal(
+    <div role="dialog" aria-label="Photo" onClick={() => go(null)} className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/80 p-3">
+      <div className="text-center text-white"><div className="font-bold">{at.address}{at.city && `, ${at.city}`}</div><div className="text-sm text-slate-300">{clock(at.at)} · {at.ft == null ? 'no GPS' : `${num(at.ft)} ft away`} · {at.paid ? money(at.pay) : at.waiting ? 'Waiting on a check' : 'Not paid'}</div></div>
+      {now.url ? <img src={now.url} alt={`The notice at ${at.address}`} onClick={(e) => e.stopPropagation()} className="max-h-[72vh] max-w-full rounded-lg object-contain" /> : <div className="flex h-[50vh] items-center text-white">{now.err || 'Loading…'}</div>}
+      <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+        <button type="button" disabled={!prev} onClick={() => go(prev)} className={step}>‹ Back</button><span className="text-sm text-white">{i + 1} of {stops.length}</span><button type="button" disabled={!next} onClick={() => go(next)} className={step}>Next ›</button><button type="button" onClick={() => go(null)} className={step}>Close</button>
+      </div>
+    </div>, document.body)
 }
 
 // 🚪 HANGER'S PAY: the date paid, the total, and what's being paid for. Same setup as 🌾 Harvester's Pay.
