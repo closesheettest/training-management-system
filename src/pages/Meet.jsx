@@ -19,7 +19,8 @@ import {
   useTracks, useRoomInfo, useSpeakingParticipants, useParticipants, useLocalParticipant, useCreateLayoutContext, isTrackReference, useRoomContext,
 } from '@livekit/components-react'
 import { ReactionsOverlay, ReactButton, reactionsFor } from '../components/Reactions.jsx'
-import { Track, RoomEvent, ParticipantEvent, VideoPresets, ScreenSharePresets, DisconnectReason } from 'livekit-client'
+import { Track, RoomEvent, ParticipantEvent, VideoPresets, DisconnectReason } from 'livekit-client'
+import { SHARE_CAPTURE, SHARE_PUBLISH, SHARE_FIT_CSS, capShareSize } from '../lib/screenShare.js'
 import '@livekit/components-styles'
 import MeetPractice from '../components/MeetPractice.jsx'
 import ScripturePanel from '../components/ScripturePanel.jsx'
@@ -68,17 +69,13 @@ function KeepDevices({ choices }) {
     }
     const onChange = (kind, id) => { if (kind === 'videoinput') saveDevices({ videoDeviceId: id }); if (kind === 'audioinput') saveDevices({ audioDeviceId: id }) }
     room.on(RoomEvent.LocalTrackPublished, apply)
+    room.on(RoomEvent.LocalTrackPublished, capShareSize)
     room.on(RoomEvent.ActiveDeviceChanged, onChange)
-    return () => { room.off(RoomEvent.LocalTrackPublished, apply); room.off(RoomEvent.ActiveDeviceChanged, onChange) }
+    return () => { room.off(RoomEvent.LocalTrackPublished, apply); room.off(RoomEvent.LocalTrackPublished, capShareSize); room.off(RoomEvent.ActiveDeviceChanged, onChange) }
   }, [room]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
 
-// SHARP SCREEN SHARE (Nikki, 2026-12-24: "the screen is blurry"). The room keeps cameras smooth by softening the
-// picture; a shared screen needs the opposite: keep the text sharp and drop frames instead. Captured up to 1440p
-// (LiveKit's default is 1080p), with a readable 720p copy for small windows and slow connections (default: half size).
-const SHARE_CAPTURE = { audio: true, selfBrowserSurface: 'include', contentHint: 'detail', resolution: { width: 2560, height: 1440, frameRate: 15 } }
-const SHARE_PUBLISH = { degradationPreference: 'maintain-resolution', screenShareEncoding: { maxBitrate: 5_000_000, maxFramerate: 15 }, screenShareSimulcastLayers: [ScreenSharePresets.h720fps15] }
 // Retina screens ask for the pixels they really show (LiveKit counts a 2x screen as 1x). Read once: a change of
 // room options mid-meeting would reconnect the meeting.
 const PIXEL_DENSITY = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
@@ -992,6 +989,7 @@ function Stage({ room, auth, isHost, micLocked = false, breakoutN = 0 }) {
                 shared screen is fitted inside the window, never cropped, and anyone can go full screen. */}
             {/* LiveKit's own two-arrow "focus" button on each video looked like full screen and did nothing here — hidden. */}
             <style>{'.lk-focus-toggle-button{display:none!important}'}</style>
+            <style>{SHARE_FIT_CSS}</style>
             {/* 📱 NEVER CROP A CAMERA (Neal, 2026-10-13: DeWayne on his iPhone showed only his ceiling fan until the window was
                 stretched) — a tile whose shape doesn't match the video used to zoom in and cut the person off; now the whole
                 picture always shows, with dark bars where the shapes differ. */}
